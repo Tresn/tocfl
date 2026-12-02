@@ -26,7 +26,7 @@
   });
   if(L !== 'en') return;
   document.documentElement.lang = 'en';
-  var EX = {"Nemu bug?": "Found a bug?", "Ada error atau masukan?": "Found a bug or have feedback?", "Hubungi lewat Instagram": "Contact on Instagram", "Latihan TOCFL": "TOCFL Practice", "Pengaturan": "Settings", "Tutup": "Close", "Bahasa": "Language", "Tema": "Theme", "Gelap": "Dark", "Terang": "Light", "Berlaku untuk Listening, Reading, dan Latihan Kosakata.": "Applies to Listening, Reading and Vocabulary Practice.", "Pengaturan suara, voice, dan pinyin ada di dalam Latihan Kosakata.": "Sound, voice and pinyin settings are inside Vocabulary Practice.", "Band A & B · Tes 1–5 · audio asli · teks, pinyin & terjemahan": "Band A & B · Tests 1–5 · original audio · text, pinyin & translation", "Band A, B & C · 14 tes + 10 latihan · popup kosakata": "Band A, B & C · 14 tests + 10 practice sets · vocabulary pop-up", "Latihan kosakata harian": "Daily vocabulary practice", "Latihan Kosakata": "Vocabulary Practice", "Flashcards kosakata TOCFL · kartu hafalan, kuis & pelafalan": "TOCFL vocabulary flashcards · memory cards, quizzes & pronunciation", "Lainnya": "More", "Pasang sebagai aplikasi": "Install as an app", "Pasang": "Install", "Tekan": "Tap", "Bagikan": "Share", "lalu": "then", "Tambahkan ke Layar Utama": "Add to Home Screen", "Menu browser (⋮) →": "Browser menu (⋮) →", "Instal aplikasi": "Install app", "Ikon TOCFL di layar utama": "TOCFL icon on your home screen", "Simpan untuk dipakai offline": "Save for offline use", "Soal yang sudah dibuka otomatis tersimpan. Untuk menyimpan semuanya sekaligus (pakai Wi-Fi):": "Questions you open are saved automatically. To save everything at once (use Wi-Fi):", "Reading · semua 14 tes": "Reading · all 14 tests", "Listening · Band A (Tes 1–5)": "Listening · Band A (Tests 1–5)", "Listening · Band B (Tes 1–5)": "Listening · Band B (Tests 1–5)", "Simpan": "Save", "Menyimpan…": "Saving…", "Tersimpan": "Saved", "Coba lagi": "Try again"}, PH = {"tersimpan ✓": "saved ✓", "tersimpan": "saved", "file gagal — periksa koneksi lalu coba lagi": "files failed — check your connection and try again", "Tersimpan di perangkat:": "Stored on this device:", "dari ruang": "out of", "yang tersedia.": "available."};
+  var EX = {"Nemu bug?": "Found a bug?", "Ada error atau masukan?": "Found a bug or have feedback?", "Hubungi lewat Instagram": "Contact on Instagram", "Latihan TOCFL": "TOCFL Practice", "Pengaturan": "Settings", "Tutup": "Close", "Bahasa": "Language", "Tema": "Theme", "Huruf Hanzi": "Hanzi font", "Standar": "Standard", "Gelap": "Dark", "Terang": "Light", "Berlaku untuk Listening, Reading, dan Latihan Kosakata.": "Applies to Listening, Reading and Vocabulary Practice.", "Pengaturan suara, voice, dan pinyin ada di dalam Latihan Kosakata.": "Sound, voice and pinyin settings are inside Vocabulary Practice.", "Band A & B · Tes 1–5 · audio asli · teks, pinyin & terjemahan": "Band A & B · Tests 1–5 · original audio · text, pinyin & translation", "Band A, B & C · 14 tes + 10 latihan · popup kosakata": "Band A, B & C · 14 tests + 10 practice sets · vocabulary pop-up", "Latihan kosakata harian": "Daily vocabulary practice", "Latihan Kosakata": "Vocabulary Practice", "Flashcards kosakata TOCFL · kartu hafalan, kuis & pelafalan": "TOCFL vocabulary flashcards · memory cards, quizzes & pronunciation", "Lainnya": "More", "Pasang sebagai aplikasi": "Install as an app", "Pasang": "Install", "Tekan": "Tap", "Bagikan": "Share", "lalu": "then", "Tambahkan ke Layar Utama": "Add to Home Screen", "Menu browser (⋮) →": "Browser menu (⋮) →", "Instal aplikasi": "Install app", "Ikon TOCFL di layar utama": "TOCFL icon on your home screen", "Simpan untuk dipakai offline": "Save for offline use", "Soal yang sudah dibuka otomatis tersimpan. Untuk menyimpan semuanya sekaligus (pakai Wi-Fi):": "Questions you open are saved automatically. To save everything at once (use Wi-Fi):", "Reading · semua 14 tes": "Reading · all 14 tests", "Listening · Band A (Tes 1–5)": "Listening · Band A (Tests 1–5)", "Listening · Band B (Tes 1–5)": "Listening · Band B (Tests 1–5)", "Simpan": "Save", "Menyimpan…": "Saving…", "Tersimpan": "Saved", "Coba lagi": "Try again"}, PH = {"tersimpan ✓": "saved ✓", "tersimpan": "saved", "file gagal — periksa koneksi lalu coba lagi": "files failed — check your connection and try again", "Tersimpan di perangkat:": "Stored on this device:", "dari ruang": "out of", "yang tersedia.": "available."};
   var keys = Object.keys(PH).sort(function(a, b){ return b.length - a.length; });
   var esc = function(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
   var RE = new RegExp('(^|[^A-Za-zÀ-ɏ])(' + keys.map(esc).join('|') + ')(?=$|[^A-Za-zÀ-ɏ])', 'g');
@@ -96,13 +96,13 @@
 .row{margin-bottom:14px}
 .row .k{font-size:.78rem;color:var(--sub);margin:0 2px 6px}
 .seg{display:flex;border:1px solid var(--border);border-radius:12px;overflow:hidden}
-.seg button{flex:1;height:42px;border:0;background:transparent;color:var(--text);font-weight:700;font-size:.9rem;cursor:pointer}
+.seg button{font-family:inherit;flex:1;height:42px;border:0;background:transparent;color:var(--text);font-weight:700;font-size:.9rem;cursor:pointer}
 .seg button+button{border-left:1px solid var(--border)}
 .seg button.on{background:#e08b2b;color:#1b160e}
 .dlg .note{text-align:center;margin-top:4px}
 
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:"HanKai",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;
   padding:max(24px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom))}
 .w{width:100%;max-width:520px}
 .hd{display:flex;align-items:center;gap:14px;margin:8px 0 22px}
@@ -112,7 +112,7 @@ h1{font-size:1.4rem;margin:0}.hd p{color:var(--sub);margin:2px 0 0;font-size:.85
 .acc.open{border-color:var(--border2)}
 .acc-h{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .acc-h:focus-visible{outline:2px solid #e08b2b;outline-offset:-2px;border-radius:18px}
-.acc-h .ib{flex:none;width:44px;height:44px;border-radius:12px;background:var(--chip);color:#e08b2b;display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:700;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.acc-h .ib{flex:none;width:44px;height:44px;border-radius:12px;background:var(--chip);color:#e08b2b;display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:700;font-family:"HanKai","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
 .acc-h .tt{flex:1;min-width:0}
 .acc-h .tt b{display:block;font-size:1.12rem}
 .acc-h .tt small{display:block;color:var(--sub);font-size:.8rem;margin-top:2px}
@@ -157,7 +157,8 @@ a.app .go{flex:none;width:18px;height:18px;stroke:var(--mute);fill:none;stroke-w
 .note{color:var(--mute2);font-size:.74rem;margin-top:10px;line-height:1.5}
 .hide{display:none!important}
 .ic{display:inline-block;vertical-align:-3px;width:18px;height:18px;stroke:#e08b2b;fill:none;stroke-width:2}
-</style></head><body><div class="w">
+</style><script>(function(){try{if(localStorage.getItem("tocfl-hanzi-font-v1")==="std")return;}catch(e){}var l=document.createElement("link");l.rel="stylesheet";l.id="kaiCss";l.href="fonts/kai/kai.css";document.head.appendChild(l);})();</script>
+</head><body><div class="w">
 
 <div class="hd"><img src="icon-192.png" alt=""><div><h1>Latihan TOCFL</h1><p>華語文能力測驗 · Test &amp; Practice</p></div><button class="gear" id="setBtn" title="Pengaturan" aria-label="Pengaturan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
 
@@ -205,6 +206,7 @@ a.app .go{flex:none;width:18px;height:18px;stroke:var(--mute);fill:none;stroke-w
   <h2 id="setT">Pengaturan</h2>
   <p class="sub">Berlaku untuk Listening, Reading, dan Latihan Kosakata.</p>
   <div class="row"><div class="k">Bahasa</div><div class="seg" id="sLang" data-no-tr><button data-v="en">English</button><button data-v="id">Indonesia</button></div></div>
+  <div class="row"><div class="k">Huruf Hanzi</div><div class="seg" id="sFont"><button data-v="std">Standar <span data-no-tr>標準</span></button><button data-v="kai">Kaishu <span data-no-tr>楷書</span></button></div></div>
   <div class="row"><div class="k">Tema</div><div class="seg" id="sTheme"><button data-v="dark">Gelap</button><button data-v="light">Terang</button></div></div>
   <div class="note">Pengaturan suara, voice, dan pinyin ada di dalam Latihan Kosakata.</div>
 </div></div>
@@ -221,6 +223,7 @@ function getLang(){ try{ return localStorage.getItem(LS_LANG) === 'en' ? 'en' : 
 function getTheme(){ return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
 function paintSet(){
   document.querySelectorAll('#sLang button').forEach(b => b.classList.toggle('on', b.dataset.v === getLang()));
+  document.querySelectorAll('#sFont button').forEach(b => b.classList.toggle('on', b.dataset.v === getFont()));
   document.querySelectorAll('#sTheme button').forEach(b => b.classList.toggle('on', b.dataset.v === getTheme()));
 }
 try{ if(!localStorage.getItem(LS_LANG)) localStorage.setItem(LS_LANG, 'id'); }catch(e){}
@@ -234,6 +237,16 @@ $('#sLang').addEventListener('click', e => {
   try{ localStorage.setItem(LS_LANG, b.dataset.v); }catch(err){}
   try{ sessionStorage.setItem('tocfl-reopen-set', '1'); }catch(err){}
   location.reload();                                  // the page is drawn again in the new language
+});
+const LS_FONT = 'tocfl-hanzi-font-v1';
+function getFont(){ try{ return localStorage.getItem(LS_FONT) === 'std' ? 'std' : 'kai'; }catch(e){ return 'kai'; } }
+$('#sFont').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  try{ localStorage.setItem(LS_FONT, b.dataset.v); }catch(err){}
+  const l = document.getElementById('kaiCss');
+  if(b.dataset.v === 'std'){ if(l) l.remove(); }
+  else if(!l){ const n = document.createElement('link'); n.rel = 'stylesheet'; n.id = 'kaiCss'; n.href = 'fonts/kai/kai.css'; document.head.appendChild(n); }
+  paintSet();
 });
 $('#sTheme').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;

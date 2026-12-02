@@ -89,7 +89,7 @@
   :root[data-theme="dark"]{ --bg:#1b1a17; --card-bg:#26241f; --text:#eee; --sub:#9a978f; --border:#3a362e; }
   *{ box-sizing:border-box; }
   body{ margin:0; background:var(--bg); color:var(--text);
-    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Segoe UI",system-ui,sans-serif; padding:24px 14px 96px; }
+    font-family:"HanKai","Noto Sans TC","PingFang TC","Microsoft JhengHei","Segoe UI",system-ui,sans-serif; padding:24px 14px 96px; }
   button{ -webkit-tap-highlight-color:transparent; touch-action:manipulation; font-family:inherit; }
   button:focus:not(:focus-visible){ outline:none; }
 
@@ -152,7 +152,7 @@
   .fb .ok{ color:var(--ok); font-weight:700; } .fb .bad{ color:var(--bad); font-weight:700; }
   .fb button{ border:0; background:transparent; color:var(--sub); font-size:.8rem; cursor:pointer; text-decoration:underline; }
   .vbtn{ height:32px; padding:0 12px; border-radius:999px; border:1px solid var(--accent); background:transparent; color:var(--accent); font-weight:700; font-size:.8rem; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
-  .vbtn b{ font-family:"Noto Serif TC","PingFang TC",serif; font-size:.95rem; }
+  .vbtn b{ font-family:"HanKai","Noto Serif TC","PingFang TC",serif; font-size:.95rem; }
   .flbtn{ display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 11px; border-radius:999px; border:1px solid var(--border); background:transparent; color:var(--sub); font:inherit; font-size:.75rem; font-weight:700; cursor:pointer; vertical-align:middle; -webkit-tap-highlight-color:transparent; white-space:nowrap; }
   .flbtn svg{ width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
   .flbtn.on{ background:#f5c518; border-color:#f5c518; color:#3a2c00; }
@@ -169,17 +169,21 @@
     -webkit-user-select:none; user-select:none; font-size:.9rem; line-height:1.45; }
   #selPop .sl-top{ display:flex; align-items:flex-start; gap:10px; }
   #selPop .sl-top > div{ flex:1; min-width:0; }
-  #selPop .sl-hz{ font-size:1.35rem; line-height:1.3; font-weight:600; word-break:break-all; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; }
+  #selPop .sl-hz{ font-size:1.35rem; line-height:1.3; font-weight:600; word-break:break-all; font-family:"HanKai","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; }
   #selPop .sl-py{ color:var(--accent); font-size:.88rem; margin-top:2px; }
   #selPop .sl-tag{ font-size:.66rem; color:var(--sub); text-transform:uppercase; letter-spacing:.06em; margin-bottom:2px; }
   #selPop .sl-say{ flex:none; width:38px; height:38px; border-radius:50%; border:1px solid var(--border); background:transparent; color:var(--accent); display:grid; place-items:center; cursor:pointer; padding:0; }
   #selPop .sl-say svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   #selPop .sl-m{ margin-top:6px; }
   #selPop .sl-lv{ margin-top:4px; } #selPop .sl-lv .lvb{ margin-left:0; }
+  #selPop .sl-m{ font-size:.95rem; }
+  #selPop .sl-wait{ color:var(--sub); font-style:italic; }
+  #selPop .sl-retry{ margin-left:4px; border:1px solid var(--accent); color:var(--accent); background:transparent; border-radius:999px; padding:2px 10px; font:inherit; font-size:.75rem; font-weight:700; cursor:pointer; }
+  #selPop .sl-note{ margin-top:6px; font-size:.7rem; color:var(--sub); }
   #selPop .sl-list{ margin-top:8px; border-top:1px solid var(--border); }
   #selPop .sl-row{ display:grid; grid-template-columns:auto 1fr; column-gap:10px; padding:7px 0; border-bottom:1px solid var(--border); cursor:pointer; }
   #selPop .sl-row:last-child{ border-bottom:0; }
-  #selPop .sl-row b{ font-size:1.05rem; font-weight:600; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; grid-row:span 2; align-self:start; }
+  #selPop .sl-row b{ font-size:1.05rem; font-weight:600; font-family:"HanKai","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; grid-row:span 2; align-self:start; }
   #selPop .sl-row .p{ color:var(--accent); font-size:.8rem; }
   #selPop .sl-row .p .lvb{ vertical-align:0; }
   #selPop .sl-row .d{ font-size:.82rem; }
@@ -195,7 +199,7 @@
   .lvb small{ font-weight:500; opacity:.9; font-size:inherit; }
   .vrow{ display:grid; grid-template-columns:minmax(64px,auto) 1fr; gap:2px 12px; padding:9px 12px; border-top:1px solid var(--border); align-items:baseline; }
   .vrow:first-child{ border-top:0; }
-  .vrow .hz{ grid-row:span 2; font-size:1.35rem; font-weight:600; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; white-space:nowrap; }
+  .vrow .hz{ grid-row:span 2; font-size:1.35rem; font-weight:600; font-family:"HanKai","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; white-space:nowrap; }
   .vrow .py{ font-size:.78rem; color:var(--accent); }
   .vrow .id{ font-size:.86rem; line-height:1.4; }
   /* pronunciation in the vocabulary pop-up */
@@ -236,7 +240,7 @@
   .test-sw .sw-br{ flex-basis:100%; height:0; }
   .test-sw button.lat{ border-style:dashed; }
   .test-sw button.lat.on{ border-style:solid; }
-  .ptxt{ color:#1a1a1a; font-family:"Noto Serif TC","Source Han Serif TC","PMingLiU","Songti TC",serif; font-size:calc(1.06rem * var(--zm,1)); line-height:2; padding:6px 8px; }
+  .ptxt{ color:#1a1a1a; font-family:"HanKai","Noto Serif TC","Source Han Serif TC","PMingLiU","Songti TC",serif; font-size:calc(1.06rem * var(--zm,1)); line-height:2; padding:6px 8px; }
   .ptxt p{ margin:0 0 .3em; text-indent:2em; }
   .ptxt .bl{ display:inline-block; min-width:3.6em; padding:0 4px; margin:0 3px; border-bottom:1.5px solid #333; text-align:center; line-height:1.55; font-family:inherit; }
   .ptxt .bl.on{ background:#fde68a; border-color:#c2410c; font-weight:700; }
@@ -355,6 +359,7 @@
 <meta name="apple-mobile-web-app-title" content="TOCFL">
 <style>*,*::before,*::after{-webkit-tap-highlight-color:transparent!important}</style>
 <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', {scope:'../'});</script>
+<script>(function(){try{if(localStorage.getItem("tocfl-hanzi-font-v1")==="std")return;}catch(e){}var l=document.createElement("link");l.rel="stylesheet";l.id="kaiCss";l.href="../fonts/kai/kai.css";document.head.appendChild(l);})();</script>
 </head>
 <body>
 
@@ -715,18 +720,40 @@ function lvBadge(lv, full){
     // join neighbouring unknown characters
     return out.reduce((a, t) => { const p = a[a.length - 1]; if(p && !p.d && !t.d) p.w += t.w; else a.push({...t}); return a; }, []);
   }
-  function show(zh, rect){
+  const TR = new Map();
+  function gloss(toks){ return toks.filter(t => /[㐀-鿿]/.test(t.w)).map(t => t.d ? t.d.m.split(/[;；]/)[0].trim() : t.w).join(' · '); }
+  // several free translators, tried in turn (one may be blocked or rate-limited on some networks)
+  const get = (url, pick) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+    return fetch(url, {signal:c.signal}).then(r => { if(!r.ok) throw 0; return r.json(); }).then(j => { const s = (pick(j) || '').trim(); if(!s) throw 0; return s; }).finally(() => clearTimeout(t)); };
+  const PROV = [
+    (q, tl) => get('https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-TW&tl=' + tl + '&dt=t&q=' + encodeURIComponent(q), j => j[0].map(x => x[0]).join('')),
+    (q, tl) => get('https://api.mymemory.translated.net/get?langpair=zh-TW|' + tl + '&q=' + encodeURIComponent(q), j => j.responseStatus == 200 && !/MYMEMORY WARNING/i.test(j.responseData.translatedText) ? j.responseData.translatedText : ''),
+    (q, tl) => get('https://lingva.ml/api/v1/zh_HANT/' + tl + '/' + encodeURIComponent(q), j => j.translation),
+  ];
+  function translate(zh){
+    const tl = window.TOCFL_LANG === 'en' ? 'en' : 'id', k = tl + '|' + zh;
+    if(!TR.has(k)) TR.set(k, PROV.reduce((p, f) => p.catch(() => f(zh, tl)), Promise.reject()).catch(e => { TR.delete(k); throw e; }));
+    return TR.get(k);
+  }
+  function show(zh, rect, lineTr){
     const toks = seg(zh), one = toks.length === 1 && toks[0].d ? toks[0].d : null;
-    const py = toks.map(t => t.d ? t.d.py.split(' / ')[0] : '…').join(' ');
+    const py = toks.map(t => t.d ? t.d.py.split(' / ')[0].replace(/\s*[・·]\s*/g, '').replace(/\s+/g, '') : '…').join(' ');
     if(!pop){ pop = document.createElement('div'); pop.id = 'selPop'; document.body.appendChild(pop);
       ['mousedown','touchstart','click','pointerdown'].forEach(ev => pop.addEventListener(ev, e => e.stopPropagation()));
       pop.addEventListener('mousedown', e => e.preventDefault()); }      // keep the selection while using the bubble
-    pop.innerHTML = `<div class="sl-top"><div><div class="sl-tag">Teks yang dipilih</div><div class="sl-hz" lang="zh-TW">${esc(zh)}</div><div class="sl-py">${esc(one ? one.py : py)}</div>${one ? `<div class="sl-lv">${lvBadge(one.lv || '', true)}</div>` : ''}</div><button class="sl-say" data-t="${esc(zh)}" aria-label="Dengarkan" title="Dengarkan">${IC_SAY}</button></div>` +
-      (one ? `<div class="sl-m">${esc(one.m)}</div>` :
-       `<div class="sl-list">${toks.filter(t => /[㐀-鿿]/.test(t.w)).map(t => t.d
-          ? `<div class="sl-row" data-t="${esc(t.w)}"><b lang="zh-TW">${esc(t.w)}</b><span class="p">${esc(t.d.py)}${lvBadge(t.d.lv || '')}</span><span class="d">${esc(t.d.m)}</span></div>`
-          : `<div class="sl-row unk" data-t="${esc(t.w)}"><b lang="zh-TW">${esc(t.w)}</b><span class="p"></span><span class="d">Tidak ada di kamus aplikasi</span></div>`).join('')}</div>`);
-    pop.querySelectorAll('[data-t]').forEach(b => b.onclick = e => { e.stopPropagation(); sayZh(b.dataset.t, null); });
+    // one meaning for the whole selection: a dictionary word, the line's own translation, or a translation of the selected text
+    const known = one ? one.m : lineTr || '';
+    pop.innerHTML = `<div class="sl-top"><div><div class="sl-tag">Teks yang dipilih</div><div class="sl-hz" lang="zh-TW">${esc(zh)}</div><div class="sl-py">${esc(one ? one.py : py)}</div>${one ? `<div class="sl-lv">${lvBadge(one.lv || '', true)}</div>` : ''}</div><button class="sl-say" aria-label="Dengarkan" title="Dengarkan">${IC_SAY}</button></div><div class="sl-m">${known ? esc(known) : '<span class="sl-wait">Menerjemahkan…</span>'}</div>`;
+    pop.querySelector('.sl-say').onclick = e => { e.stopPropagation(); sayZh(zh, null); };
+    place(rect);
+    if(!known){
+      const me = pop, m = pop.querySelector('.sl-m');
+      translate(zh).then(t => { if(pop === me && last === zh){ m.textContent = t; place(rect); } })
+        .catch(() => { if(pop === me && last === zh){ m.innerHTML = '<span class="sl-wait">Terjemahan belum bisa dimuat. Cek koneksi internet.</span> <button class="sl-retry">Coba lagi</button>'; place(rect);
+          m.querySelector('.sl-retry').onclick = ev => { ev.stopPropagation(); last = ''; show(zh, rect, lineTr); last = zh; }; } });
+    }
+  }
+  function place(rect){
     // below the selection (the phone's own copy menu usually sits above it); above when there is no room
     const pw = pop.offsetWidth, ph = pop.offsetHeight;
     let left = Math.max(12, Math.min(rect.left + rect.width / 2 - pw / 2, innerWidth - pw - 12));
@@ -745,7 +772,10 @@ function lvBadge(lv, full){
     if(!zh){ close(); return; }
     if(zh === last && pop) return;
     last = zh; if(typeof twClose === 'function') twClose();
-    show(zh, r.getBoundingClientRect());
+    let lineTr = '';
+    const ln = n.closest('.ln');
+    if(ln){ const z = ln.querySelector('.ln-zh'), t = ln.querySelector('.ln-id'); if(z && t && (z.textContent.match(/[\u3400-\u9fff]/g) || []).join('') === zh) lineTr = t.textContent.trim(); }
+    show(zh, r.getBoundingClientRect(), lineTr);
   }
   document.addEventListener('selectionchange', () => { clearTimeout(tmr); tmr = setTimeout(check, 350); });
   document.addEventListener('mousedown', e => { if(pop && !pop.contains(e.target)) close(); });

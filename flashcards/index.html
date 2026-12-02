@@ -33,7 +33,7 @@
   input, textarea, [contenteditable]{ -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
   body{
     margin:0; background:var(--bg); color:var(--text);
-    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Segoe UI",system-ui,sans-serif;
+    font-family:"HanKai","Noto Sans TC","PingFang TC","Microsoft JhengHei","Segoe UI",system-ui,sans-serif;
     padding:24px 14px 36px;
   }
   button{ -webkit-tap-highlight-color:transparent; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
@@ -992,6 +992,7 @@
 <meta name="apple-mobile-web-app-title" content="TOCFL">
 <style>*,*::before,*::after{-webkit-tap-highlight-color:transparent!important}</style>
 <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', {scope:'../'});</script>
+<script>(function(){try{if(localStorage.getItem("tocfl-hanzi-font-v1")==="std")return;}catch(e){}var l=document.createElement("link");l.rel="stylesheet";l.id="kaiCss";l.href="../fonts/kai/kai.css";document.head.appendChild(l);})();</script>
 </head>
 <body>
 <!-- loading screen: shown while the data downloads and unpacks, removed when the app is ready -->
