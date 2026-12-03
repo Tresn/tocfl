@@ -7878,6 +7878,10 @@ document.addEventListener('keydown', e => {
 .sk-btns #skSnd{ width:38px; padding:0; justify-content:center; font-size:1rem; }
 .sk-btns #skSnd.off{ opacity:.55; }
 .sk-btns button:disabled{ opacity:.4; cursor:default; }
+.sk-mean{ text-align:center; margin-top:12px; line-height:1.45; min-height:1.4em; }
+.sk-mean .py{ font-weight:700; font-size:1rem; margin-right:8px; }
+.sk-mean .m{ font-size:.95rem; }
+.sk-mean .m.none{ color:var(--sub); font-style:italic; }
 .sk-note{ font-size:.68rem; color:var(--sub); text-align:center; margin-top:12px; line-height:1.4; }
 </style>
 <script>
@@ -7957,7 +7961,9 @@ document.addEventListener('keydown', e => {
     return (L + 290) / 3 / 1.1 / 1000 * 3;
   }
   let writer = null, curCh = '', tok = 0;
-  function openStrokes(word, first, stack){
+  let MEAN = {};
+  function openStrokes(word, first, stack, mean){
+    MEAN = mean || {};
     const chars = [...new Set([...String(word).replace(/[()]/g, '')].filter(c => HANRE.test(c)))];
     if(!chars.length) return;
     openForm(`<div class="sk-dlg">
@@ -7971,7 +7977,7 @@ document.addEventListener('keydown', e => {
         <button type="button" id="skQuiz">${SK_ICON(16)}${T('Coba tulis', 'Try writing')}</button>
         <button type="button" id="skSnd" aria-label="${T('Suara', 'Sound')}" title="${T('Suara', 'Sound')}"></button>
       </div>
-      <div class="sk-note">${T('Urutan goresan mengikuti data Make Me a Hanzi (standar Tiongkok daratan); beberapa karakter sedikit berbeda dengan standar Taiwan.', 'Stroke order from Make Me a Hanzi (mainland standard); a few characters differ slightly from the Taiwan standard.')}</div>
+      <div class="sk-mean" id="skMean"></div>
     </div>`, !!stack);
     fmBox.classList.add('narrow');
     fmBox.querySelectorAll('.sk-tabs button').forEach(b => b.onclick = () => show(b.dataset.c));
@@ -7990,6 +7996,8 @@ document.addEventListener('keydown', e => {
   async function show(ch){
     const my = ++tok; curCh = ch; writer = null; nStrokes = 0; animTok++; curData = null; ac();
     fmBox.querySelectorAll('.sk-tabs button').forEach(b => b.classList.toggle('on', b.dataset.c === ch));
+    const mn = document.getElementById('skMean'), mi = MEAN[ch];
+    if(mn) mn.innerHTML = mi ? `<span class="py" style="color:${mi.col || 'var(--accent)'}">${esc(mi.py || '')}</span><span class="m${mi.m ? '' : ' none'}">${esc(mi.m || T('Belum ada arti', 'No meaning yet'))}</span>` : '';
     const hw = document.getElementById('skHw'); if(!hw) return;
     hw.innerHTML = ''; hw.parentElement.querySelector('.sk-none') && hw.parentElement.querySelector('.sk-none').remove();
     setInfo(T('Memuat…', 'Loading…')); btns(false);
@@ -8037,7 +8045,12 @@ document.addEventListener('keydown', e => {
       e.stopPropagation();
       if(typeof swallowTap !== 'undefined' && (swallowTap || Date.now() < suppressUntil)) return;
       if(!peekR) return;
-      peekLift(); openStrokes(peekR[0]);
+      let mean = {};
+      try{
+        const rows = charRows(peekR[0], peekR[1]), shown = pyOf(peekR).split(' / ')[0].split(' ');
+        (rows || []).forEach((x, i) => { const syl = rows.length === shown.length ? shown[i] : x.syl; if(!mean[x.c]) mean[x.c] = {py:syl, col:tv(toneOf(syl)), m:x.m ? (LANG === 'id' ? x.m[1] : x.m[0]) : ''}; });
+      }catch(err){}
+      peekLift(); openStrokes(peekR[0], null, false, mean);
     }, true);
   }
   // ✍ on each row of the ⓘ (characters) dialog
@@ -8046,7 +8059,11 @@ document.addEventListener('keydown', e => {
       if(r.querySelector('.ch-sk')) return;
       const c = (r.querySelector('.ch-hz') || {}).textContent || ''; if(!HANRE.test(c)) return;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'ch-sk'; b.title = T('Urutan goresan', 'Stroke order'); b.innerHTML = SK_ICON(17);
-      b.onclick = e => { e.stopPropagation(); const all = [...fmBox.querySelectorAll('.ch-row .ch-hz')].map(x => x.textContent).join(''); openStrokes(all, c, true); };
+      b.onclick = e => {
+        e.stopPropagation(); const mean = {};
+        fmBox.querySelectorAll('.ch-row').forEach(rr => { const h = rr.querySelector('.ch-hz'), p = rr.querySelector('.ch-py'), m = rr.querySelector('.ch-m'); if(h && !mean[h.textContent]) mean[h.textContent] = {py:p ? p.textContent : '', col:p ? p.style.color : '', m:m && !m.classList.contains('none') ? m.textContent : ''}; });
+        openStrokes(Object.keys(mean).join(''), c, true, mean);
+      };
       r.appendChild(b);
     });
   }).observe(fmBox, {childList:true, subtree:true});
