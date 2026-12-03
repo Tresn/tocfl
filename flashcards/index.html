@@ -7931,7 +7931,7 @@ document.addEventListener('keydown', e => {
     g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.07, t0 + .05); g.gain.setValueAtTime(.07, t0 + Math.max(.06, dur - .08)); g.gain.linearRampToValueAtTime(0, t0 + dur);
     s.start(t0, Math.random()); s.stop(t0 + dur + .02);
   }
-  const sStroke = (i, dur) => { if(!sndOn || !ac()) return; const t = AC.currentTime + .01; note(freqOf(i), t); swish(t, Math.min(1.2, Math.max(.18, dur)), i); };
+  const sStroke = (i, dur) => { if(!sndOn || !ac()) return; const t = AC.currentTime + .01; note(freqOf(i), t); };
   const sGood = i => { if(!sndOn || !ac()) return; note(freqOf(i), AC.currentTime + .01, .45, .18); };
   const sBad = () => { if(!sndOn || !ac()) return; const t = AC.currentTime + .01; note(196, t, .22, .12, 'triangle'); note(185, t + .09, .25, .1, 'triangle'); };
   const sDone = () => { if(!sndOn || !ac()) return; const t = AC.currentTime + .05; [784, 988, 1175, 1568].forEach((f, k) => note(f, t + k * .09, .9, .11)); };
