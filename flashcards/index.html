@@ -7875,6 +7875,8 @@ document.addEventListener('keydown', e => {
 .sk-btns{ display:flex; justify-content:center; gap:8px; margin-top:8px; flex-wrap:wrap; }
 .sk-btns button{ height:38px; padding:0 14px; border-radius:999px; border:1px solid var(--border); background:transparent; color:var(--text); font:inherit; font-size:.85rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
 .sk-btns button.pri{ background:var(--accent); border-color:var(--accent); color:#1b160e; }
+.sk-btns #skSnd{ width:38px; padding:0; justify-content:center; font-size:1rem; }
+.sk-btns #skSnd.off{ opacity:.55; }
 .sk-btns button:disabled{ opacity:.4; cursor:default; }
 .sk-note{ font-size:.68rem; color:var(--sub); text-align:center; margin-top:12px; line-height:1.4; }
 </style>
@@ -7897,6 +7899,63 @@ document.addEventListener('keydown', e => {
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const GRID = '<svg class="sk-grid" viewBox="0 0 100 100" aria-hidden="true"><g stroke="var(--border)" stroke-width=".5" stroke-dasharray="2 2" fill="none"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></g></svg>';
 
+
+  // ---- sounds (made on the fly, no files): each stroke a soft brush swish + its own note on a rising pentatonic scale
+  const LS_SND = 'tocfl-stroke-sound-v1';
+  let sndOn = true; try{ sndOn = localStorage.getItem(LS_SND) !== 'off'; }catch(e){}
+  let AC = null;
+  const ac = () => { try{ if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === 'suspended') AC.resume(); }catch(e){ AC = null; } return AC; };
+  const SCALE = [0, 2, 4, 7, 9];   // pentatonic: any run of notes sounds pleasant
+  const freqOf = i => 392 * Math.pow(2, (SCALE[i % 5] + 12 * Math.floor(i / 5)) / 12) / (i >= 10 ? 2 : 1);
+  function note(f, t0, dur = .5, vol = .16, type = 'sine'){
+    const a = AC; if(!a) return;
+    const o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.01;   // a soft bell / marimba colour
+    const g2 = a.createGain(); g2.gain.value = .25;
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(a.destination);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .012); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur);
+    o.start(t0); o2.start(t0); o.stop(t0 + dur + .05); o2.stop(t0 + dur + .05);
+  }
+  let NOISE = null;
+  function swish(t0, dur, i){
+    const a = AC; if(!a) return;
+    if(!NOISE){ NOISE = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = NOISE.getChannelData(0); for(let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; }
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = NOISE; f.type = 'bandpass'; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(1800 + (i % 4) * 350, t0); f.frequency.linearRampToValueAtTime(900 + (i % 3) * 300, t0 + dur);   // each stroke brushes a little differently
+    s.connect(f); f.connect(g); g.connect(a.destination);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.07, t0 + .05); g.gain.setValueAtTime(.07, t0 + Math.max(.06, dur - .08)); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    s.start(t0, Math.random()); s.stop(t0 + dur + .02);
+  }
+  const sStroke = (i, dur) => { if(!sndOn || !ac()) return; const t = AC.currentTime + .01; note(freqOf(i), t); swish(t, Math.min(1.2, Math.max(.18, dur)), i); };
+  const sGood = i => { if(!sndOn || !ac()) return; note(freqOf(i), AC.currentTime + .01, .45, .18); };
+  const sBad = () => { if(!sndOn || !ac()) return; const t = AC.currentTime + .01; note(196, t, .22, .12, 'triangle'); note(185, t + .09, .25, .1, 'triangle'); };
+  const sDone = () => { if(!sndOn || !ac()) return; const t = AC.currentTime + .05; [784, 988, 1175, 1568].forEach((f, k) => note(f, t + k * .09, .9, .11)); };
+  const sayCh = ch => { if(!sndOn) return; try{ if(typeof speak === 'function') setTimeout(() => speak(ch), 650); }catch(e){} };
+  // the stroke animation, one stroke at a time, so each can have its sound
+  let animTok = 0;
+  async function playStrokes(){
+    if(!writer) return;
+    const my = ++animTok, w = writer, n = nStrokes;
+    w.hideCharacter();
+    await new Promise(r => setTimeout(r, 250));
+    for(let i = 0; i < n; i++){
+      if(my !== animTok || w !== writer) return;
+      sStroke(i, strokeDur(i));
+      setInfo(T(`Goresan ${i + 1} / ${n}`, `Stroke ${i + 1} / ${n}`));
+      await new Promise(r => w.animateStroke(i, {onComplete: r}));
+      await new Promise(r => setTimeout(r, 230));
+    }
+    if(my !== animTok || w !== writer) return;
+    setInfo(); sDone(); sayCh(curCh);
+  }
+  let curData = null;
+  // about how long Hanzi Writer takes to draw a stroke (its length / speed)
+  function strokeDur(i){
+    const m = curData && curData.medians[i]; if(!m) return .4;
+    let L = 0; for(let k = 1; k < m.length; k++) L += Math.hypot(m[k][0] - m[k - 1][0], m[k][1] - m[k - 1][1]);
+    return (L + 290) / 3 / 1.1 / 1000 * 3;
+  }
   let writer = null, curCh = '', tok = 0;
   function openStrokes(word, first, stack){
     const chars = [...new Set([...String(word).replace(/[()]/g, '')].filter(c => HANRE.test(c)))];
@@ -7910,12 +7969,16 @@ document.addEventListener('keydown', e => {
       <div class="sk-btns">
         <button type="button" class="pri" id="skPlay">▶ ${T('Putar', 'Play')}</button>
         <button type="button" id="skQuiz">${SK_ICON(16)}${T('Coba tulis', 'Try writing')}</button>
+        <button type="button" id="skSnd" aria-label="${T('Suara', 'Sound')}" title="${T('Suara', 'Sound')}"></button>
       </div>
       <div class="sk-note">${T('Urutan goresan mengikuti data Make Me a Hanzi (standar Tiongkok daratan); beberapa karakter sedikit berbeda dengan standar Taiwan.', 'Stroke order from Make Me a Hanzi (mainland standard); a few characters differ slightly from the Taiwan standard.')}</div>
     </div>`, !!stack);
     fmBox.classList.add('narrow');
     fmBox.querySelectorAll('.sk-tabs button').forEach(b => b.onclick = () => show(b.dataset.c));
-    document.getElementById('skPlay').onclick = () => { if(writer){ writer.cancelQuiz && writer.cancelQuiz(); writer.showCharacter(); writer.animateCharacter(); setInfo(); } };
+    document.getElementById('skPlay').onclick = () => { ac(); if(writer){ writer.cancelQuiz && writer.cancelQuiz(); playStrokes(); } };
+    const sb = document.getElementById('skSnd'), paintSnd = () => { sb.textContent = sndOn ? '🔊' : '🔇'; sb.classList.toggle('off', !sndOn); };
+    sb.onclick = () => { sndOn = !sndOn; try{ localStorage.setItem(LS_SND, sndOn ? 'on' : 'off'); }catch(e){} if(sndOn) ac(); paintSnd(); }; paintSnd();
+    ac();
     document.getElementById('skQuiz').onclick = () => quiz();
     show(chars.includes(first) ? first : chars[0]);
     // forget the writer when the dialog closes
@@ -7925,7 +7988,7 @@ document.addEventListener('keydown', e => {
   let nStrokes = 0;
   const setInfo = (t) => { const i = document.getElementById('skInfo'); if(i) i.textContent = t != null ? t : (nStrokes ? T(nStrokes + ' goresan', nStrokes + (nStrokes > 1 ? ' strokes' : ' stroke')) : ''); };
   async function show(ch){
-    const my = ++tok; curCh = ch; writer = null; nStrokes = 0;
+    const my = ++tok; curCh = ch; writer = null; nStrokes = 0; animTok++; curData = null; ac();
     fmBox.querySelectorAll('.sk-tabs button').forEach(b => b.classList.toggle('on', b.dataset.c === ch));
     const hw = document.getElementById('skHw'); if(!hw) return;
     hw.innerHTML = ''; hw.parentElement.querySelector('.sk-none') && hw.parentElement.querySelector('.sk-none').remove();
@@ -7940,22 +8003,22 @@ document.addEventListener('keydown', e => {
       const t = fmBox.querySelector(`.sk-tabs button[data-c="${ch}"]`); if(t && HW) t.classList.add('no');
       return;
     }
-    nStrokes = data.strokes.length;
+    nStrokes = data.strokes.length; curData = data;
     const size = hw.clientWidth || 250;
     writer = HW.create(hw, ch, { width:size, height:size, padding:Math.round(size * .06), charDataLoader:(c, done) => done(data),
       strokeColor:css('--text') || '#eee', radicalColor:css('--accent') || '#e08b2b', outlineColor:'rgba(127,127,127,.28)', drawingColor:css('--accent') || '#e08b2b',
       highlightColor:'#f5c518', strokeAnimationSpeed:1.1, delayBetweenStrokes:260, showOutline:true, showCharacter:false, drawingWidth:Math.max(14, size / 14) });
-    btns(true); setInfo(); writer.animateCharacter();
+    btns(true); setInfo(); playStrokes();
   }
   function btns(on){ ['skPlay','skQuiz'].forEach(id => { const b = document.getElementById(id); if(b) b.disabled = !on; }); }
   function quiz(){
     if(!writer) return;
-    writer.hideCharacter(); setInfo(T('Tulis goresan pertama…', 'Write the first stroke…'));
+    animTok++; ac(); writer.hideCharacter(); setInfo(T('Tulis goresan pertama…', 'Write the first stroke…'));
     let wrong = 0;
     writer.quiz({ showHintAfterMisses:2, highlightOnComplete:true,
-      onCorrectStroke: d => setInfo(T(`Benar ✓  ${d.strokeNum + 1} / ${nStrokes}`, `Correct ✓  ${d.strokeNum + 1} / ${nStrokes}`)),
-      onMistake: d => { wrong++; setInfo(T(`Belum tepat, coba lagi (goresan ${d.strokeNum + 1})`, `Not quite, try again (stroke ${d.strokeNum + 1})`)); },
-      onComplete: d => setInfo(T(`Selesai! ${d.totalMistakes ? d.totalMistakes + ' kesalahan' : 'tanpa kesalahan 🎉'}`, `Done! ${d.totalMistakes ? d.totalMistakes + ' mistake' + (d.totalMistakes > 1 ? 's' : '') : 'no mistakes 🎉'}`)) });
+      onCorrectStroke: d => (sGood(d.strokeNum), setInfo(T(`Benar ✓  ${d.strokeNum + 1} / ${nStrokes}`, `Correct ✓  ${d.strokeNum + 1} / ${nStrokes}`))),
+      onMistake: d => { wrong++; sBad(); setInfo(T(`Belum tepat, coba lagi (goresan ${d.strokeNum + 1})`, `Not quite, try again (stroke ${d.strokeNum + 1})`)); },
+      onComplete: d => (sDone(), sayCh(curCh), setInfo(T(`Selesai! ${d.totalMistakes ? d.totalMistakes + ' kesalahan' : 'tanpa kesalahan 🎉'}`, `Done! ${d.totalMistakes ? d.totalMistakes + ' mistake' + (d.totalMistakes > 1 ? 's' : '') : 'no mistakes 🎉'}`))) });
   }
   window.openStrokes = openStrokes;
 
