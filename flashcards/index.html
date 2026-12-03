@@ -7851,5 +7851,143 @@ document.addEventListener('keydown', e => {
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
+<style>
+/* stroke order (added for the TOCFL site): ✍ next to ⓘ in a card's preview, and on each row of the ⓘ dialog */
+.pk-stroke svg{ display:block; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.ch-row{ position:relative; padding-right:44px; }
+#formBox.ch-dlg .ch-list{ margin-top:16px; }
+.ch-sk{ position:absolute; right:0; top:50%; transform:translateY(-50%); width:34px; height:34px; border-radius:50%; border:1px solid var(--border); background:transparent; color:var(--accent); display:grid; place-items:center; cursor:pointer; padding:0; }
+.ch-sk svg{ width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.sk-dlg .sk-title{ font-size:1.05rem; font-weight:700; text-align:center; margin:2px 30px 2px; }
+.sk-dlg .sk-sub{ font-size:.75rem; color:var(--sub); text-align:center; margin-bottom:12px; }
+.sk-tabs{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-bottom:12px; }
+.sk-tabs button{ min-width:44px; height:44px; padding:0 8px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--text); font-size:1.4rem; cursor:pointer; font-family:inherit; }
+.sk-tabs button.on{ border-color:var(--accent); background:rgba(224,139,43,.16); }
+.sk-tabs button.no{ color:var(--sub); }
+.sk-stage{ position:relative; width:min(250px, 70vw); aspect-ratio:1; margin:0 auto; border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.sk-stage > svg.sk-grid{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.sk-stage .sk-hw{ position:absolute; inset:0; }
+.sk-stage .sk-hw svg{ width:100%; height:100%; display:block; }
+.sk-none{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; padding:14px; }
+.sk-none b{ font-size:4.2rem; font-weight:400; line-height:1; opacity:.55; }
+.sk-none span{ font-size:.85rem; color:var(--sub); line-height:1.4; }
+.sk-info{ text-align:center; font-size:.8rem; color:var(--sub); margin:10px 0 2px; min-height:1.2em; }
+.sk-btns{ display:flex; justify-content:center; gap:8px; margin-top:8px; flex-wrap:wrap; }
+.sk-btns button{ height:38px; padding:0 14px; border-radius:999px; border:1px solid var(--border); background:transparent; color:var(--text); font:inherit; font-size:.85rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+.sk-btns button.pri{ background:var(--accent); border-color:var(--accent); color:#1b160e; }
+.sk-btns button:disabled{ opacity:.4; cursor:default; }
+.sk-note{ font-size:.68rem; color:var(--sub); text-align:center; margin-top:12px; line-height:1.4; }
+</style>
+<script>
+(function(){
+  const fmBox = document.getElementById('formBox');
+  const SK_ICON = (s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l3.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/><path d="M13.5 7.5l3 3"/><path d="M14 20h6"/></svg>`;
+  const T = (id, en) => (typeof LANG !== 'undefined' && LANG === 'id') ? id : en;
+  const HANRE = /[㐀-鿿豈-﫿]/;
+  // ---- data: this site's copy first, then the public copy; null when there is none
+  const CACHE = new Map();
+  function strokeData(ch){
+    if(!CACHE.has(ch)) CACHE.set(ch, fetch('../strokes/' + ch.codePointAt(0).toString(16) + '.json').then(r => { if(!r.ok) throw 0; return r.json(); })
+      .catch(() => fetch('https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0.1/' + encodeURIComponent(ch) + '.json').then(r => { if(!r.ok) throw 0; return r.json(); }))
+      .catch(() => { CACHE.delete(ch); return null; }));
+    return CACHE.get(ch);
+  }
+  let libP = null;
+  const lib = () => libP || (libP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../lib/hanzi-writer.min.js'; s.onload = () => ok(window.HanziWriter); s.onerror = () => { libP = null; no(); }; document.head.appendChild(s); }));
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const GRID = '<svg class="sk-grid" viewBox="0 0 100 100" aria-hidden="true"><g stroke="var(--border)" stroke-width=".5" stroke-dasharray="2 2" fill="none"><path d="M0 0L100 100M100 0L0 100M50 0V100M0 50H100"/></g></svg>';
+
+  let writer = null, curCh = '', tok = 0;
+  function openStrokes(word, first, stack){
+    const chars = [...new Set([...String(word).replace(/[()]/g, '')].filter(c => HANRE.test(c)))];
+    if(!chars.length) return;
+    openForm(`<div class="sk-dlg">
+      <div class="sk-title">${T('Urutan goresan', 'Stroke order')}</div>
+      <div class="sk-sub" lang="zh-TW">${esc(String(word).replace(/[()]/g, ''))}</div>
+      ${chars.length > 1 ? `<div class="sk-tabs">${chars.map(c => `<button type="button" data-c="${c}" lang="zh-TW">${c}</button>`).join('')}</div>` : ''}
+      <div class="sk-stage">${GRID}<div class="sk-hw" id="skHw"></div></div>
+      <div class="sk-info" id="skInfo"></div>
+      <div class="sk-btns">
+        <button type="button" class="pri" id="skPlay">▶ ${T('Putar', 'Play')}</button>
+        <button type="button" id="skQuiz">${SK_ICON(16)}${T('Coba tulis', 'Try writing')}</button>
+      </div>
+      <div class="sk-note">${T('Urutan goresan mengikuti data Make Me a Hanzi (standar Tiongkok daratan); beberapa karakter sedikit berbeda dengan standar Taiwan.', 'Stroke order from Make Me a Hanzi (mainland standard); a few characters differ slightly from the Taiwan standard.')}</div>
+    </div>`, !!stack);
+    fmBox.classList.add('narrow');
+    fmBox.querySelectorAll('.sk-tabs button').forEach(b => b.onclick = () => show(b.dataset.c));
+    document.getElementById('skPlay').onclick = () => { if(writer){ writer.cancelQuiz && writer.cancelQuiz(); writer.showCharacter(); writer.animateCharacter(); setInfo(); } };
+    document.getElementById('skQuiz').onclick = () => quiz();
+    show(chars.includes(first) ? first : chars[0]);
+    // forget the writer when the dialog closes
+    const ov = document.getElementById('formOverlay'), mo = new MutationObserver(() => { if(!ov.classList.contains('on') || !document.getElementById('skHw')){ tok++; writer = null; mo.disconnect(); } });
+    mo.observe(ov, {attributes:true, attributeFilter:['class']}); mo.observe(fmBox, {childList:true});
+  }
+  let nStrokes = 0;
+  const setInfo = (t) => { const i = document.getElementById('skInfo'); if(i) i.textContent = t != null ? t : (nStrokes ? T(nStrokes + ' goresan', nStrokes + (nStrokes > 1 ? ' strokes' : ' stroke')) : ''); };
+  async function show(ch){
+    const my = ++tok; curCh = ch; writer = null; nStrokes = 0;
+    fmBox.querySelectorAll('.sk-tabs button').forEach(b => b.classList.toggle('on', b.dataset.c === ch));
+    const hw = document.getElementById('skHw'); if(!hw) return;
+    hw.innerHTML = ''; hw.parentElement.querySelector('.sk-none') && hw.parentElement.querySelector('.sk-none').remove();
+    setInfo(T('Memuat…', 'Loading…')); btns(false);
+    let HW, data;
+    try{ [HW, data] = await Promise.all([lib(), strokeData(ch)]); }catch(e){ HW = null; }
+    if(my !== tok) return;
+    if(!HW || !data){
+      const n = document.createElement('div'); n.className = 'sk-none';
+      n.innerHTML = `<b lang="zh-TW">${esc(ch)}</b><span>${HW ? T('Urutan goresan untuk hanzi ini belum tersedia.', 'Stroke order for this character is not available yet.') : T('Tidak bisa memuat. Cek koneksi internet.', "Couldn't load. Check your internet connection.")}</span>`;
+      hw.parentElement.appendChild(n); setInfo(''); 
+      const t = fmBox.querySelector(`.sk-tabs button[data-c="${ch}"]`); if(t && HW) t.classList.add('no');
+      return;
+    }
+    nStrokes = data.strokes.length;
+    const size = hw.clientWidth || 250;
+    writer = HW.create(hw, ch, { width:size, height:size, padding:Math.round(size * .06), charDataLoader:(c, done) => done(data),
+      strokeColor:css('--text') || '#eee', radicalColor:css('--accent') || '#e08b2b', outlineColor:'rgba(127,127,127,.28)', drawingColor:css('--accent') || '#e08b2b',
+      highlightColor:'#f5c518', strokeAnimationSpeed:1.1, delayBetweenStrokes:260, showOutline:true, showCharacter:false, drawingWidth:Math.max(14, size / 14) });
+    btns(true); setInfo(); writer.animateCharacter();
+  }
+  function btns(on){ ['skPlay','skQuiz'].forEach(id => { const b = document.getElementById(id); if(b) b.disabled = !on; }); }
+  function quiz(){
+    if(!writer) return;
+    writer.hideCharacter(); setInfo(T('Tulis goresan pertama…', 'Write the first stroke…'));
+    let wrong = 0;
+    writer.quiz({ showHintAfterMisses:2, highlightOnComplete:true,
+      onCorrectStroke: d => setInfo(T(`Benar ✓  ${d.strokeNum + 1} / ${nStrokes}`, `Correct ✓  ${d.strokeNum + 1} / ${nStrokes}`)),
+      onMistake: d => { wrong++; setInfo(T(`Belum tepat, coba lagi (goresan ${d.strokeNum + 1})`, `Not quite, try again (stroke ${d.strokeNum + 1})`)); },
+      onComplete: d => setInfo(T(`Selesai! ${d.totalMistakes ? d.totalMistakes + ' kesalahan' : 'tanpa kesalahan 🎉'}`, `Done! ${d.totalMistakes ? d.totalMistakes + ' mistake' + (d.totalMistakes > 1 ? 's' : '') : 'no mistakes 🎉'}`)) });
+  }
+  window.openStrokes = openStrokes;
+
+  // ✍ in the card preview, right after ⓘ
+  const peek = document.getElementById('peekBox');
+  const addPeekBtn = () => peek.querySelectorAll('.pk-chars').forEach(b => {
+    if(b.nextElementSibling && b.nextElementSibling.classList.contains('pk-stroke')) return;
+    const s = document.createElement('button'); s.type = 'button'; s.className = 'pk-mark pk-stroke';
+    s.setAttribute('aria-label', T('Urutan goresan', 'Stroke order')); s.title = T('Urutan goresan', 'Stroke order'); s.innerHTML = SK_ICON(22);
+    b.after(s);
+  });
+  if(peek){
+    new MutationObserver(addPeekBtn).observe(peek, {childList:true, subtree:true}); addPeekBtn();
+    peek.addEventListener('click', e => {
+      if(!e.target.closest('.pk-stroke')) return;
+      e.stopPropagation();
+      if(typeof swallowTap !== 'undefined' && (swallowTap || Date.now() < suppressUntil)) return;
+      if(!peekR) return;
+      peekLift(); openStrokes(peekR[0]);
+    }, true);
+  }
+  // ✍ on each row of the ⓘ (characters) dialog
+  new MutationObserver(() => {
+    fmBox.querySelectorAll('.ch-row').forEach(r => {
+      if(r.querySelector('.ch-sk')) return;
+      const c = (r.querySelector('.ch-hz') || {}).textContent || ''; if(!HANRE.test(c)) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'ch-sk'; b.title = T('Urutan goresan', 'Stroke order'); b.innerHTML = SK_ICON(17);
+      b.onclick = e => { e.stopPropagation(); const all = [...fmBox.querySelectorAll('.ch-row .ch-hz')].map(x => x.textContent).join(''); openStrokes(all, c, true); };
+      r.appendChild(b);
+    });
+  }).observe(fmBox, {childList:true, subtree:true});
+})();
+</script>
 </body>
 </html>
