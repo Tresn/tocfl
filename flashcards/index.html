@@ -8069,5 +8069,45 @@ document.addEventListener('keydown', e => {
   }).observe(fmBox, {childList:true, subtree:true});
 })();
 </script>
+<script>
+/* Embedded mode (?embed=1): the Listening / Reading tests open a word's Practice card in an overlay.
+   Only the card preview (and the dialogs it opens) is shown; closing it tells the page around it. */
+(function(){
+  if(!/[?&]embed=1\b/.test(location.search) || window.parent === window) return;
+  document.documentElement.classList.add('fc-embed');
+  const st = document.createElement('style');
+  st.textContent = `html.fc-embed, html.fc-embed body{ background:transparent !important; }
+    html.fc-embed body > *:not(#peek):not(#formOverlay):not(#confirmOverlay):not(#toast):not(.confirm-overlay):not(script):not(style){ opacity:0 !important; pointer-events:none !important; }
+    html.fc-embed #peek{ background:rgba(0,0,0,.45); }
+    html.fc-embed .pk-nav, html.fc-embed .pk-prev, html.fc-embed .pk-next{ display:none !important; }`;
+  document.head.appendChild(st);
+  const post = m => { try{ parent.postMessage(Object.assign({fcEmbed:1}, m), location.origin); }catch(e){} };
+  let shown = false;
+  function find(w){
+    try{
+      const t = azTokens(w).filter(x => x.r);
+      const r = (t.length === 1 && t[0].w === w) ? t[0].r : null;
+      return r;
+    }catch(e){ return null; }
+  }
+  function open(w){
+    const r = find(w);
+    if(!r){ post({missing:w}); return; }
+    try{ peekScope = {rows:[r], move:() => {}}; }catch(e){}
+    showPeek(r); peekHeld = false; peekEl.classList.add('stay'); shown = true;
+  }
+  // closed: the card is gone and no dialog of it is open
+  const isOn = id => { const e = document.getElementById(id); return e && e.classList.contains('on'); };
+  let chk = 0;
+  new MutationObserver(() => { clearTimeout(chk); chk = setTimeout(() => {
+    if(shown && !isOn('peek') && !isOn('formOverlay') && !isOn('confirmOverlay') && !document.querySelector('.fm-ghost')){ shown = false; post({closed:1}); }
+  }, 120); }).observe(document.body, {attributes:true, subtree:true, attributeFilter:['class']});
+  addEventListener('message', e => { if(e.origin === location.origin && e.data && e.data.fcShow) open(e.data.fcShow); });
+  (function ready(){
+    if(typeof azTokens === 'function' && typeof showPeek === 'function' && find('我')) return post({ready:1});
+    setTimeout(ready, 150);
+  })();
+})();
+</script>
 </body>
 </html>
