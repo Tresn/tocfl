@@ -7762,7 +7762,7 @@ document.addEventListener('keydown', e => {
 #peekBox .xw{ cursor:pointer; border-radius:4px; transition:background .15s; }
 #peekBox .xw:hover{ background:rgba(127,127,127,.18); }
 #peekBox .xw.on{ background:rgba(224,139,43,.28); }
-#xwPop{ position:absolute; z-index:5; min-width:150px; max-width:min(280px, calc(100% - 24px)); background:var(--card-bg, #2a2722); color:var(--text);
+#xwPop{ position:absolute; z-index:5; min-width:150px; max-width:min(300px, calc(100% - 24px)); background:var(--card-bg, #2a2722); color:var(--text);
   border:1px solid var(--border); border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,.35); padding:10px 12px 11px; text-align:left;
   animation:xwIn .14s ease-out; }
 @keyframes xwIn{ from{ opacity:0; transform:translateY(4px); } to{ opacity:1; transform:none; } }
@@ -7775,6 +7775,14 @@ document.addEventListener('keydown', e => {
 #xwPop .xw-play svg{ width:15px; height:15px; fill:currentColor; }
 #xwPop .xw-arrow{ position:absolute; width:12px; height:12px; background:inherit; border-left:1px solid var(--border); border-top:1px solid var(--border); transform:rotate(45deg); top:-7px; }
 #xwPop.below-not .xw-arrow{ top:auto; bottom:-7px; transform:rotate(225deg); }
+#xwPop .xw-lv{ margin-top:5px; font-size:.72rem; color:var(--sub); }
+#xwPop .xw-lv b{ display:inline-block; padding:0 7px; border-radius:6px; color:#fff; font-weight:700; line-height:1.55; }
+#xwPop .xw-lv b.N{ background:#2f9e6e; } #xwPop .xw-lv b.A{ background:#3f7fe0; } #xwPop .xw-lv b.B{ background:#e0892f; } #xwPop .xw-lv b.C{ background:#9a5bd6; } #xwPop .xw-lv b.x{ background:transparent; color:var(--sub); border:1px solid var(--border); font-weight:600; }
+#xwPop .xw-ch{ margin-top:9px; padding-top:7px; border-top:1px solid var(--border); display:grid; grid-template-columns:auto auto 1fr; column-gap:8px; row-gap:5px; align-items:baseline; }
+#xwPop .xw-ch .c{ font-size:1.15rem; line-height:1.2; }
+#xwPop .xw-ch .p{ font-size:.82rem; font-weight:700; white-space:nowrap; }
+#xwPop .xw-ch .d{ font-size:.8rem; line-height:1.35; color:var(--text); }
+#xwPop .xw-ch .d.unk{ color:var(--sub); font-style:italic; }
 </style>
 <script>
 (function(){
@@ -7806,6 +7814,33 @@ document.addEventListener('keydown', e => {
     });
     el._xwToks = toks;
   }
+
+  const ID = () => (typeof LANG !== 'undefined' && LANG === 'id');
+  // the word's level (band) when it is one of the cards
+  function lvHTML(t){
+    if(!t.r) return `<div class="xw-lv"><b class="x">${ID() ? 'Bukan kartu Latihan' : 'Not a Practice card'}</b></div>`;
+    let lab = ''; try{ lab = lvLabel(t.r[4]); }catch(e){ lab = String(t.r[4] || ''); }
+    const k = /^([NABC])\d/.exec(lab);
+    return `<div class="xw-lv"><b class="${k ? k[1] : 'x'}">${esc(lab)}</b></div>`;
+  }
+  // each character: tone-coloured, its syllable and its meaning (as in the card's ⓘ)
+  function charsHTML(t, py){
+    const chars = [...t.w].filter(c => /[㐀-鿿豈-﫿]/.test(c));
+    if(chars.length < 2) return '';
+    let rows = null;
+    try{ if(t.r) rows = charRows(t.r[0], t.r[1]); }catch(e){}
+    const syl = String(py || '').split(' / ')[0].split(' ');
+    if(!rows || rows.length !== chars.length) rows = chars.map((c, i) => {
+      let m = null, s = syl.length === chars.length ? syl[i] : '';
+      try{ const tk = azTokens(c)[0], f = tk ? azInfo(tk) : null; if(f){ if(!s) s = String(f.py).split(' / ')[0]; if(!f.unk) m = String(f.m).split(/;\s*/).slice(0, 3).join('; '); } }catch(e){}
+      return {c, syl:s, mt:m};
+    });
+    return `<div class="xw-ch">${rows.map((x, i) => {
+      const s = syl.length === rows.length ? syl[i] : x.syl;
+      const m = x.mt != null ? x.mt : (x.m ? (ID() ? x.m[1] : x.m[0]) : '');
+      return `<span class="c" lang="zh-TW">${s ? colorHanzi(x.c, s) : esc(x.c)}</span><span class="p">${s ? colorPinyin(s) : ''}</span><span class="d${m ? '' : ' unk'}">${esc(m || (ID() ? 'belum ada arti' : 'no meaning yet'))}</span>`;
+    }).join('')}</div>`;
+  }
   function wrapAll(){ document.querySelectorAll('#peekBox .pk-ex-hz').forEach(wrap); }
   function open(span){
     const hz = span.closest('.pk-ex-hz'), toks = hz && hz._xwToks; if(!toks) return;
@@ -7817,7 +7852,7 @@ document.addEventListener('keydown', e => {
     const box = document.getElementById('peekBox');
     pop = document.createElement('div'); pop.id = 'xwPop';
     pop.innerHTML = `<div class="xw-arrow"></div><div class="xw-top"><div><div class="xw-hz" lang="zh-TW">${py ? colorHanzi(t.w, py) : esc(t.w)}</div><div class="xw-py">${py ? colorPinyin(py) : ''}</div></div>
-      ${typeof HAS_TTS !== 'undefined' && HAS_TTS ? `<button type="button" class="xw-play" aria-label="Play">${PLAY}</button>` : ''}</div><div class="xw-m${f.unk ? ' unk' : ''}">${esc(String(m || '—'))}</div>`;
+      ${typeof HAS_TTS !== 'undefined' && HAS_TTS ? `<button type="button" class="xw-play" aria-label="Play">${PLAY}</button>` : ''}</div><div class="xw-m${f.unk ? ' unk' : ''}">${esc(String(m || '—'))}</div>${lvHTML(t)}${charsHTML(t, py)}`;
     pop.addEventListener('click', e => e.stopPropagation());
     box.appendChild(pop);
     const b = box.getBoundingClientRect(), r = span.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
