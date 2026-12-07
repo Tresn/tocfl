@@ -7771,7 +7771,8 @@ document.addEventListener('keydown', e => {
 #xwPop .xw-py{ font-size:.95rem; margin-top:1px; }
 #xwPop .xw-m{ font-size:.9rem; line-height:1.4; margin-top:6px; color:var(--text); }
 #xwPop .xw-m.unk{ color:var(--sub); }
-#xwPop .xw-play{ margin-left:auto; flex:none; width:34px; height:34px; border-radius:50%; border:1px solid var(--border); background:transparent; color:var(--accent); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+#xwPop .xw-btns{ margin-left:auto; display:flex; gap:6px; flex:none; }
+#xwPop .xw-play{ flex:none; width:34px; height:34px; border-radius:50%; border:1px solid var(--border); background:transparent; color:var(--accent); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
 #xwPop .xw-play svg{ width:15px; height:15px; fill:currentColor; }
 #xwPop .xw-arrow{ position:absolute; width:12px; height:12px; background:inherit; border-left:1px solid var(--border); border-top:1px solid var(--border); transform:rotate(45deg); top:-7px; }
 #xwPop.below-not .xw-arrow{ top:auto; bottom:-7px; transform:rotate(225deg); }
@@ -7788,6 +7789,7 @@ document.addEventListener('keydown', e => {
 (function(){
   'use strict';
   const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  const SK = '<svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round"><path d="M4 20l3.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/><path d="M13.5 7.5l3 3"/><path d="M14 20h6"/></svg>';
   let pop = null, curW = null;
   function closePop(){ if(pop){ pop.remove(); pop = null; } if(curW){ document.querySelectorAll('#peekBox .xw.on').forEach(e => e.classList.remove('on')); curW = null; } }
   // wrap every word of one example sentence, keeping the existing colours (the card's word is split into coloured spans)
@@ -7852,7 +7854,7 @@ document.addEventListener('keydown', e => {
     const box = document.getElementById('peekBox');
     pop = document.createElement('div'); pop.id = 'xwPop';
     pop.innerHTML = `<div class="xw-arrow"></div><div class="xw-top"><div><div class="xw-hz" lang="zh-TW">${py ? colorHanzi(t.w, py) : esc(t.w)}</div><div class="xw-py">${py ? colorPinyin(py) : ''}</div></div>
-      ${typeof HAS_TTS !== 'undefined' && HAS_TTS ? `<button type="button" class="xw-play" aria-label="Play">${PLAY}</button>` : ''}</div><div class="xw-m${f.unk ? ' unk' : ''}">${esc(String(m || '—'))}</div>${lvHTML(t)}${charsHTML(t, py)}`;
+      <span class="xw-btns">${typeof openStrokes === 'function' && /[\u3400-\u9fff]/.test(t.w) ? `<button type="button" class="xw-play xw-sk" aria-label="Urutan goresan" title="${ID() ? 'Urutan goresan' : 'Stroke order'}">${SK}</button>` : ''}${typeof HAS_TTS !== 'undefined' && HAS_TTS ? `<button type="button" class="xw-play" aria-label="Play">${PLAY}</button>` : ''}</span></div><div class="xw-m${f.unk ? ' unk' : ''}">${esc(String(m || '—'))}</div>${lvHTML(t)}${charsHTML(t, py)}`;
     pop.addEventListener('click', e => e.stopPropagation());
     box.appendChild(pop);
     const b = box.getBoundingClientRect(), r = span.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
@@ -7865,7 +7867,15 @@ document.addEventListener('keydown', e => {
     pop.style.left = left + 'px'; pop.style.top = top + 'px';
     if(!below) pop.classList.add('below-not');
     const ar = pop.querySelector('.xw-arrow'); ar.style.left = Math.max(10, Math.min(pw - 22, r.left - b.left + r.width / 2 - left - 6)) + 'px';
-    const pb = pop.querySelector('.xw-play'); if(pb) pb.onclick = e => { e.stopPropagation(); try { speak(t.w, null); } catch(_){} };
+    const sk = pop.querySelector('.xw-sk');
+    if(sk) sk.onclick = e => {
+      e.stopPropagation();
+      const mean = {}; pop.querySelectorAll('.xw-ch .c').forEach((c, i) => { const p = c.nextElementSibling, d = p && p.nextElementSibling; mean[c.textContent] = mean[c.textContent] || {py:p ? p.textContent : '', m:d && !d.classList.contains('unk') ? d.textContent : ''}; });
+      if(![...t.w].filter(c => /[\u3400-\u9fff]/.test(c)).some(c => mean[c])){ const c = [...t.w].find(c => /[\u3400-\u9fff]/.test(c)); if(c) mean[c] = {py:String(py).split(' / ')[0], m:String(m || '')}; }
+      closePop(); try{ peekLift(); }catch(_){}
+      openStrokes(t.w, null, false, mean);
+    };
+    const pb = pop.querySelector('.xw-play:not(.xw-sk)'); if(pb) pb.onclick = e => { e.stopPropagation(); try { speak(t.w, null); } catch(_){} };
   }
   function init(){
     const box = document.getElementById('peekBox');
