@@ -1,5 +1,113 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="utf-8">
+<html lang="id"><head>
+<script>
+(function(){
+  var CID = '';
+  var P = 'tocfl-', EXCL = /^tocfl-(gsync-|voice-v1$|fullscreen-v1$|swipe-hint-v1$|reopen-set$|gemini-key-v1$)/;
+  var META = 'tocfl-gsync-meta', TOK = 'tocfl-gsync-token', ST = 'tocfl-gsync-state', FILE = 'tocfl-progress.json';
+  var LS; try{ LS = window.localStorage; }catch(e){ return; }
+  var SP = Storage.prototype, oSet = SP.setItem, oRem = SP.removeItem, oGet = SP.getItem;
+  var syncable = function(k){ return typeof k === 'string' && k.indexOf(P) === 0 && !EXCL.test(k); };
+  var J = function(k, d){ try{ var v = oGet.call(LS, k); return v ? JSON.parse(v) : d; }catch(e){ return d; } };
+  var W = function(k, v){ try{ oSet.call(LS, k, JSON.stringify(v)); }catch(e){} };
+  function stamp(k){ var m = J(META, {}); m[k] = Date.now(); W(META, m); schedule(); }
+  // record every change of a progress key (value really changed)
+  SP.setItem = function(k, v){
+    if(this === LS && syncable(k)){ var old = oGet.call(LS, k); var r = oSet.call(LS, k, v); if(old !== String(v)) stamp(k); return r; }
+    return oSet.call(this, k, v);
+  };
+  SP.removeItem = function(k){
+    if(this === LS && syncable(k)){ var had = oGet.call(LS, k) !== null; var r = oRem.call(LS, k); if(had) stamp(k); return r; }
+    return oRem.call(this, k);
+  };
+  var G = window.TOCFL_SYNC = { CID: CID, listeners: [], busy: false, err: '' };
+  G.token = function(){ var t = J(TOK, null); return t && t.at ? t : null; };
+  G.valid = function(){ var t = G.token(); return !!(t && t.exp > Date.now() + 60000); };
+  G.state = function(){ return J(ST, {}); };
+  G.setState = function(p){ var s = G.state(); for(var k in p) s[k] = p[k]; W(ST, s); G.emit(); };
+  G.emit = function(){ G.listeners.forEach(function(f){ try{ f(); }catch(e){} }); };
+  function api(url, opt){
+    opt = opt || {}; opt.headers = opt.headers || {}; opt.headers.Authorization = 'Bearer ' + G.token().at;
+    return fetch(url, opt).then(function(r){
+      if(r.status === 401){ var t = G.token(); if(t){ t.exp = 0; W(TOK, t); } throw new Error('auth'); }
+      if(!r.ok) throw new Error('http ' + r.status);
+      return r;
+    });
+  }
+  G.findFile = function(){
+    return api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,modifiedTime)&q=' + encodeURIComponent("name='" + FILE + "'"))
+      .then(function(r){ return r.json(); }).then(function(j){ return j.files && j.files[0] ? j.files[0].id : null; });
+  };
+  G.download = function(id){ return api('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media').then(function(r){ return r.json(); }); };
+  G.upload = function(id, data){
+    var body = JSON.stringify(data);
+    if(id) return api('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:body}).then(function(){ return id; });
+    var b = 'tocflsync' + Date.now();
+    var multi = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({name:FILE, parents:['appDataFolder']}) +
+      '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + body + '\r\n--' + b + '--';
+    return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {method:'POST', headers:{'Content-Type':'multipart/related; boundary=' + b}, body:multi})
+      .then(function(r){ return r.json(); }).then(function(j){ return j.id; });
+  };
+  // this device's progress keys with the time each last changed (0 = before sync existed)
+  G.local = function(){
+    var m = J(META, {}), out = {}, i, k;
+    for(i = 0; i < LS.length; i++){ k = LS.key(i); if(syncable(k)) out[k] = {v: oGet.call(LS, k), t: m[k] || 0}; }
+    for(k in m) if(syncable(k) && !(k in out)) out[k] = {v: null, t: m[k]};   // removed here
+    return out;
+  };
+  // newest wins, key by key; on a tie the copy in Drive wins
+  G.merge = function(remote, local){
+    var keys = {}, k, out = {}, applied = 0, push = false, m = J(META, {});
+    for(k in remote) keys[k] = 1; for(k in local) keys[k] = 1;
+    for(k in keys){
+      var r = remote[k], l = local[k];
+      if(r && (!l || r.t >= l.t)){
+        out[k] = r;
+        if(!l || l.v !== r.v){
+          if(r.v === null) oRem.call(LS, k); else oSet.call(LS, k, r.v);
+          m[k] = r.t; applied++;
+        }
+      } else { out[k] = l; push = true; }
+    }
+    W(META, m);
+    return {data: out, applied: applied, push: push};
+  };
+  G.run = function(opts){
+    opts = opts || {};
+    if(!G.valid() || G.busy) return Promise.resolve(null);
+    G.busy = true; G.err = ''; G.emit();
+    var st = G.state(), id = st.fileId;
+    return (id ? Promise.resolve(id) : G.findFile()).then(function(fid){
+      id = fid;
+      return id ? G.download(id).catch(function(e){ if(String(e.message).indexOf('404') >= 0){ id = null; return null; } throw e; }) : null;
+    }).then(function(remote){
+      var rk = remote && remote.keys || {};
+      if(opts.prefer === 'drive'){ W(META, {}); }
+      if(opts.prefer === 'device'){ var mm = J(META, {}), now = Date.now(); for(var i = 0; i < LS.length; i++){ var k = LS.key(i); if(syncable(k)) mm[k] = now; } W(META, mm); }
+      var res = G.merge(rk, G.local());
+      var need = res.push || !id;
+      return (need ? G.upload(id, {v:1, saved:new Date().toISOString(), keys:res.data}) : Promise.resolve(id)).then(function(nid){
+        G.setState({fileId:nid, last:Date.now()});
+        return res;
+      });
+    }).catch(function(e){ G.err = String(e && e.message || e); return null; })
+      .then(function(res){ G.busy = false; G.emit(); return res; });
+  };
+  var tmr = 0;
+  function schedule(){ if(!G.valid()) return; clearTimeout(tmr); tmr = setTimeout(function(){ G.run(); }, 3000); }
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden' && tmr){ clearTimeout(tmr); tmr = 0; G.run(); } });
+  // on open: take what other devices saved; when something changed, load the page again once so it shows it
+  if(CID && G.valid() && G.state().fileId !== undefined){
+    G.run().then(function(res){
+      if(res && res.applied){
+        var f = 'tocfl-gsync-reloaded';
+        try{ if(!sessionStorage.getItem(f)){ sessionStorage.setItem(f, '1'); location.reload(); return; } }catch(e){}
+      }
+      try{ sessionStorage.removeItem('tocfl-gsync-reloaded'); }catch(e){}
+    });
+  }
+})();
+</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Latihan TOCFL</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -26,7 +134,7 @@
   });
   if(L !== 'en') return;
   document.documentElement.lang = 'en';
-  var EX = {"Nemu bug?": "Found a bug?", "Ada error atau masukan?": "Found a bug or have feedback?", "Hubungi lewat Instagram": "Contact on Instagram", "Latihan TOCFL": "TOCFL Practice", "Pengaturan": "Settings", "Tutup": "Close", "Bahasa": "Language", "Tema": "Theme", "Huruf Hanzi": "Hanzi font", "Standar": "Standard", "Gelap": "Dark", "Terang": "Light", "Berlaku untuk Listening, Reading, dan Latihan Kosakata.": "Applies to Listening, Reading and Vocabulary Practice.", "Pengaturan suara, voice, dan pinyin ada di dalam Latihan Kosakata.": "Sound, voice and pinyin settings are inside Vocabulary Practice.", "Band A & B · Tes 1–5 · audio asli · teks, pinyin & terjemahan": "Band A & B · Tests 1–5 · original audio · text, pinyin & translation", "Band A, B & C · 14 tes + 10 latihan · popup kosakata": "Band A, B & C · 14 tests + 10 practice sets · vocabulary pop-up", "Latihan kosakata harian": "Daily vocabulary practice", "Latihan Kosakata": "Vocabulary Practice", "Flashcards kosakata TOCFL · kartu hafalan, kuis & pelafalan": "TOCFL vocabulary flashcards · memory cards, quizzes & pronunciation", "Lainnya": "More", "Pasang sebagai aplikasi": "Install as an app", "Pasang": "Install", "Tekan": "Tap", "Bagikan": "Share", "lalu": "then", "Tambahkan ke Layar Utama": "Add to Home Screen", "Menu browser (⋮) →": "Browser menu (⋮) →", "Instal aplikasi": "Install app", "Ikon TOCFL di layar utama": "TOCFL icon on your home screen", "Simpan untuk dipakai offline": "Save for offline use", "Soal yang sudah dibuka otomatis tersimpan. Untuk menyimpan semuanya sekaligus (pakai Wi-Fi):": "Questions you open are saved automatically. To save everything at once (use Wi-Fi):", "Reading · semua 14 tes": "Reading · all 14 tests", "Listening · Band A (Tes 1–5)": "Listening · Band A (Tests 1–5)", "Listening · Band B (Tes 1–5)": "Listening · Band B (Tests 1–5)", "Simpan": "Save", "Menyimpan…": "Saving…", "Tersimpan": "Saved", "Coba lagi": "Try again"}, PH = {"tersimpan ✓": "saved ✓", "tersimpan": "saved", "file gagal — periksa koneksi lalu coba lagi": "files failed — check your connection and try again", "Tersimpan di perangkat:": "Stored on this device:", "dari ruang": "out of", "yang tersedia.": "available."};
+  var EX = {"Nemu bug?": "Found a bug?", "Ada error atau masukan?": "Found a bug or have feedback?", "Hubungi lewat Instagram": "Contact on Instagram", "Latihan TOCFL": "TOCFL Practice", "Pengaturan": "Settings", "Tutup": "Close", "Bahasa": "Language", "Tema": "Theme", "Huruf Hanzi": "Hanzi font", "Standar": "Standard", "Sinkron Google Drive": "Google Drive sync", "Masuk dengan Google": "Sign in with Google", "Sinkron sekarang": "Sync now", "Keluar": "Sign out", "Sambungkan lagi": "Reconnect", "Menyinkronkan…": "Syncing…", "Belum pernah sinkron.": "Not synced yet.", "Pakai dari Drive": "Use Drive's", "Pakai dari perangkat ini": "Use this device's", "Simpan progres (jawaban, tanda, kartu, rapor, pengaturan) di Google Drive-mu sendiri, lalu pakai di HP dan laptop yang lain.": "Keep your progress (answers, flags, cards, report, settings) in your own Google Drive and use it on your other phone or laptop.", "Sambungan ke Google berakhir. Ketuk \"Sambungkan lagi\".": "The Google connection expired. Tap \"Reconnect\".", "Di Google Drive-mu sudah ada progres dari perangkat lain. Untuk bagian yang ada di keduanya, mau pakai yang mana?": "Your Google Drive already has progress from another device. Where both have it, which one should be kept?", "Bagian yang hanya ada di salah satu tetap disimpan.": "Parts that only one of them has are kept.", "Gelap": "Dark", "Terang": "Light", "Berlaku untuk Listening, Reading, dan Latihan Kosakata.": "Applies to Listening, Reading and Vocabulary Practice.", "Pengaturan suara, voice, dan pinyin ada di dalam Latihan Kosakata.": "Sound, voice and pinyin settings are inside Vocabulary Practice.", "Band A & B · Tes 1–5 · audio asli · teks, pinyin & terjemahan": "Band A & B · Tests 1–5 · original audio · text, pinyin & translation", "Band A, B & C · 14 tes + 10 latihan · popup kosakata": "Band A, B & C · 14 tests + 10 practice sets · vocabulary pop-up", "Latihan kosakata harian": "Daily vocabulary practice", "Latihan Kosakata": "Vocabulary Practice", "Flashcards kosakata TOCFL · kartu hafalan, kuis & pelafalan": "TOCFL vocabulary flashcards · memory cards, quizzes & pronunciation", "Lainnya": "More", "Pasang sebagai aplikasi": "Install as an app", "Pasang": "Install", "Tekan": "Tap", "Bagikan": "Share", "lalu": "then", "Tambahkan ke Layar Utama": "Add to Home Screen", "Menu browser (⋮) →": "Browser menu (⋮) →", "Instal aplikasi": "Install app", "Ikon TOCFL di layar utama": "TOCFL icon on your home screen", "Simpan untuk dipakai offline": "Save for offline use", "Soal yang sudah dibuka otomatis tersimpan. Untuk menyimpan semuanya sekaligus (pakai Wi-Fi):": "Questions you open are saved automatically. To save everything at once (use Wi-Fi):", "Reading · semua 14 tes": "Reading · all 14 tests", "Listening · Band A (Tes 1–5)": "Listening · Band A (Tests 1–5)", "Listening · Band B (Tes 1–5)": "Listening · Band B (Tests 1–5)", "Simpan": "Save", "Menyimpan…": "Saving…", "Tersimpan": "Saved", "Coba lagi": "Try again"}, PH = {"tersimpan ✓": "saved ✓", "tersimpan": "saved", "file gagal — periksa koneksi lalu coba lagi": "files failed — check your connection and try again", "Tersimpan di perangkat:": "Stored on this device:", "dari ruang": "out of", "yang tersedia.": "available."};
   var keys = Object.keys(PH).sort(function(a, b){ return b.length - a.length; });
   var esc = function(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
   var RE = new RegExp('(^|[^A-Za-zÀ-ɏ])(' + keys.map(esc).join('|') + ')(?=$|[^A-Za-zÀ-ɏ])', 'g');
@@ -87,9 +195,26 @@
 .gear{flex:none;width:42px;height:42px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .gear svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8}
 .gear:hover{border-color:#e08b2b}
+.hd .tbtns{margin-left:auto;display:flex;gap:8px}
+.hd .gear{margin-left:0}
+#syncBtn{position:relative}
+#syncBtn i{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 2px var(--bg);display:none}
+#syncBtn.ok i{display:block;background:#2f9e6e}
+#syncBtn.warn i{display:block;background:#e0892f}
+.sync{border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+.sync .st{font-size:.82rem;line-height:1.45;margin-bottom:10px;color:var(--sub)}
+.sync .st b{color:var(--text);font-weight:700}
+.sync .bt{display:flex;gap:8px;flex-wrap:wrap}
+.sync button{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.sync button.pri{background:#fff;color:#1f1f1f;border-color:#dadce0}
+.sync button:disabled{opacity:.5;cursor:default}
+.sync button svg{width:18px;height:18px}
+.ask{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(224,139,43,.12);font-size:.8rem;line-height:1.45}
+.ask .bt{margin-top:8px}
+
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:18px;z-index:50}
 .ov.on{display:flex}
-.dlg{width:100%;max-width:420px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px 20px 18px;position:relative}
+.dlg{width:100%;max-width:420px;max-height:calc(100vh - 32px);overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px 20px 18px;position:relative}
 .dlg h2{margin:0 0 4px;font-size:1.15rem;text-align:center}
 .dlg .sub{margin:0 0 16px;color:var(--sub);font-size:.84rem;text-align:center}
 .dlg .x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:10px;border:0;background:transparent;color:var(--sub);font-size:1.1rem;cursor:pointer}
@@ -160,7 +285,7 @@ a.app .go{flex:none;width:18px;height:18px;stroke:var(--mute);fill:none;stroke-w
 </style><script>(function(){try{if(localStorage.getItem("tocfl-hanzi-font-v1")==="std")return;}catch(e){}var l=document.createElement("link");l.rel="stylesheet";l.id="kaiCss";l.href="fonts/kai/kai.css";document.head.appendChild(l);})();</script>
 </head><body><div class="w">
 
-<div class="hd"><img src="icon-192.png" alt=""><div><h1>Latihan TOCFL</h1><p>華語文能力測驗 · Test &amp; Practice</p></div><button class="gear" id="setBtn" title="Pengaturan" aria-label="Pengaturan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+<div class="hd"><img src="icon-192.png" alt=""><div><h1>Latihan TOCFL</h1><p>華語文能力測驗 · Test &amp; Practice</p></div><div class="tbtns"><button class="gear" id="syncBtn" title="Sinkron Google Drive" aria-label="Sinkron Google Drive"><svg viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/><path d="M12 10.5v5M9.8 13.3 12 15.5l2.2-2.2"/></svg><i></i></button><button class="gear" id="setBtn" title="Pengaturan" aria-label="Pengaturan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>
 
 <section class="acc" id="accTest">
   <button class="acc-h" aria-expanded="false" aria-controls="bTest"><span class="ib">考</span><span class="tt"><b>TOCFL Test</b><small>Listening · Reading · Band A, B, C</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -208,6 +333,7 @@ a.app .go{flex:none;width:18px;height:18px;stroke:var(--mute);fill:none;stroke-w
   <div class="row"><div class="k">Bahasa</div><div class="seg" id="sLang" data-no-tr><button data-v="en">English</button><button data-v="id">Indonesia</button></div></div>
   <div class="row"><div class="k">Huruf Hanzi</div><div class="seg" id="sFont"><button data-v="std">Standar <span data-no-tr>標準</span></button><button data-v="kai">Kaishu <span data-no-tr>楷書</span></button></div></div>
   <div class="row"><div class="k">Tema</div><div class="seg" id="sTheme"><button data-v="dark">Gelap</button><button data-v="light">Terang</button></div></div>
+<div class="row"><div class="k">Sinkron Google Drive</div><div class="sync" id="sSync"></div></div>
   <div class="note">Pengaturan suara, voice, dan pinyin ada di dalam Latihan Kosakata.</div>
 </div></div>
 <script>
@@ -228,6 +354,70 @@ function paintSet(){
 }
 try{ if(!localStorage.getItem(LS_LANG)) localStorage.setItem(LS_LANG, 'id'); }catch(e){}
 $('#setBtn').onclick = () => { paintSet(); $('#setOv').classList.add('on'); };
+const GLOGO = '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.2-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+// ---- sync with the user's own Google Drive ----
+(function(){
+  const G = window.TOCFL_SYNC; if(!G) return;
+  const box = $('#sSync'), btn = $('#syncBtn');
+  let gis = null, client = null, ask = null;
+  const loadGIS = () => gis || (gis = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = () => ok(); s.onerror = () => { gis = null; no(); }; document.head.appendChild(s); }));
+  if(G.CID) loadGIS().catch(() => {});
+  const hm = t => { const d = new Date(t); return d.toLocaleDateString(undefined, {day:'numeric', month:'short'}) + ' ' + d.toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'}); };
+  function hasLocal(){ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(/^tocfl-(listen-v2|read-v1|custom-v1|history-v1|learn-v1|bm-v1|qreview-v1)/.test(k)) return true; } return false; }
+  function paint(){
+    const t = G.token(), st = G.state(), valid = G.valid();
+    btn.classList.toggle('ok', !!(t && valid && st.last && !G.err));
+    btn.classList.toggle('warn', !!(t && (!valid || G.err)));
+    if(!G.CID){ box.innerHTML = `<div class="st" style="margin:0">Belum diatur: Client ID Google belum diisi.</div>`; return; }
+    if(!t){
+      box.innerHTML = `<div class="st">Simpan progres (jawaban, tanda, kartu, rapor, pengaturan) di Google Drive-mu sendiri, lalu pakai di HP dan laptop yang lain.</div>
+        <div class="bt"><button class="pri" id="gIn">${GLOGO}Masuk dengan Google</button></div>`;
+    } else {
+      const s = G.busy ? 'Menyinkronkan…' : G.err === 'auth' || !valid ? 'Sambungan ke Google berakhir. Ketuk "Sambungkan lagi".' :
+        G.err ? 'Sinkron gagal: ' + (navigator.onLine === false ? 'tidak ada internet.' : G.err) : st.last ? 'Tersinkron ' + hm(st.last) : 'Belum pernah sinkron.';
+      box.innerHTML = `<div class="st"><b>${t.email || 'Akun Google'}</b><br>${s}</div>
+        <div class="bt">${valid ? `<button id="gNow" ${G.busy ? 'disabled' : ''}>Sinkron sekarang</button>` : `<button class="pri" id="gIn">${GLOGO}Sambungkan lagi</button>`}<button id="gOut">Keluar</button></div>`;
+    }
+    if(ask) box.insertAdjacentHTML('beforeend', `<div class="ask">Di Google Drive-mu sudah ada progres dari perangkat lain. Untuk bagian yang ada di keduanya, mau pakai yang mana?<br><span style="color:var(--sub)">Bagian yang hanya ada di salah satu tetap disimpan.</span>
+      <div class="bt"><button id="aDrive">Pakai dari Drive</button><button id="aDev">Pakai dari perangkat ini</button></div></div>`);
+    const b = id => box.querySelector(id);
+    if(b('#gIn')) b('#gIn').onclick = signIn;
+    if(b('#gNow')) b('#gNow').onclick = () => G.run().then(after);
+    if(b('#gOut')) b('#gOut').onclick = signOut;
+    if(b('#aDrive')) b('#aDrive').onclick = () => { ask = null; G.run({prefer:'drive'}).then(after); };
+    if(b('#aDev')) b('#aDev').onclick = () => { ask = null; G.run({prefer:'device'}).then(after); };
+  }
+  G.listeners.push(paint);
+  function after(res){ if(res && res.applied){ setTimeout(() => location.reload(), 400); } }
+  async function signIn(){
+    try{ await loadGIS(); }catch(e){ G.err = 'Tidak bisa memuat login Google. Cek internet, dan buka situs di Chrome/Safari (bukan di dalam LINE/Instagram).'; paint(); return; }
+    const t = G.token();
+    if(!client) client = google.accounts.oauth2.initTokenClient({ client_id:G.CID, scope:'https://www.googleapis.com/auth/drive.appdata email',
+      callback: async r => {
+        if(r.error){ G.err = r.error; paint(); return; }
+        const tok = {at:r.access_token, exp:Date.now() + (r.expires_in || 3600) * 1000, email:(G.token() || {}).email || ''};
+        try{ localStorage.setItem('tocfl-gsync-token', JSON.stringify(tok)); }catch(e){}
+        if(!tok.email){ try{ const u = await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {headers:{Authorization:'Bearer ' + tok.at}})).json(); tok.email = u.email || ''; localStorage.setItem('tocfl-gsync-token', JSON.stringify(tok)); }catch(e){} }
+        G.err = '';
+        if(G.state().fileId === undefined){
+          // first time on this device: if Drive already has progress and this device has some too, ask which wins
+          let id = null; try{ id = await G.findFile(); }catch(e){}
+          if(id && hasLocal()){ G.setState({fileId:id}); ask = true; paint(); return; }
+        }
+        G.run().then(after);
+      }});
+    client.requestAccessToken(t && t.email ? {prompt:'', login_hint:t.email} : {prompt:'consent'});
+  }
+  function signOut(){
+    const t = G.token();
+    try{ if(t && window.google && google.accounts) google.accounts.oauth2.revoke(t.at, () => {}); }catch(e){}
+    try{ localStorage.removeItem('tocfl-gsync-token'); localStorage.removeItem('tocfl-gsync-state'); }catch(e){}
+    ask = null; G.err = ''; paint();
+  }
+  btn.onclick = () => { paintSet(); $('#setOv').classList.add('on'); paint(); setTimeout(() => box.scrollIntoView({block:'nearest', behavior:'smooth'}), 50); };
+  paint();
+})();
+
 const closeSet = () => $('#setOv').classList.remove('on');
 $('#setX').onclick = closeSet;
 $('#setOv').addEventListener('click', e => { if(e.target.id === 'setOv') closeSet(); });
