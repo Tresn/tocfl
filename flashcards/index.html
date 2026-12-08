@@ -4585,7 +4585,7 @@ document.getElementById('q').addEventListener('input', e=>{
 
 // sort button: by group (the original order: TOCFL level, then your groups), by pinyin (a–z, then tones) or by hanzi (fewest strokes first).
 // Filters, search and open cards stay as they are; ties keep the group order.
-const LS_SORT = 'tocfl-sort-v1', SORTS = ['group', 'pinyin', 'hanzi'];
+const LS_SORT = 'tocfl-sort-v1', SORTS = ['group', 'pinyin', 'hanzi', 'sound'];
 const sortPref = () => { try{ const v = localStorage.getItem(LS_SORT); if(SORTS.includes(v)) return v; }catch(e){} return 'group'; };   // last choice sorted by
 const TONE_MARK = {'\u0304':'1', '\u0301':'2', '\u030C':'3', '\u0300':'4'};
 // is the card order one of the three sort orders? (cached per data set, since pinyin / hanzi sorting is not free)
@@ -4595,7 +4595,7 @@ function orderIsSorted(){
   if(order.every((v, i) => v === i)) return true;
   const sig = D.length + '|' + (D[n - 1] ? D[n - 1][0] : '');
   if(sortCache.sig !== sig) sortCache = {sig};
-  return ['pinyin', 'hanzi'].some(by => { const s = sortCache[by] || (sortCache[by] = sortedOrder(by)); return s.length === n && s.every((v, i) => v === order[i]); });
+  return ['pinyin', 'hanzi', 'sound'].some(by => { const s = sortCache[by] || (sortCache[by] = sortedOrder(by)); return s.length === n && s.every((v, i) => v === order[i]); });
 }
 function syncSortMark(){
   const btn = document.getElementById('sortBtn'); if(!btn) return;
@@ -4604,11 +4604,32 @@ function syncSortMark(){
   const t = tx(mixed ? 'Sort (cards are shuffled)' : 'Sort');
   btn.title = t; btn.setAttribute('aria-label', t);
 }
+
+Object.assign(ID_TEXT, {'Similar sound': 'Mirip bunyi', 'Sounds similar': 'Bunyinya mirip', 'same tones': 'nada sama'});
+// ---- similar sound: words whose pinyin is the same when tones are ignored (是 shì / 十 shí / 試 shì …)
+function soundKey(r){
+  return String(pyOf(r) || '').split(' / ')[0].toLowerCase().normalize('NFD')
+    .replace(/[̀́̄̌]/g, '').replace(/ü/g, 'v').replace(/·/g, '').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+}
+function soundToneKey(r){ return String(pyOf(r) || '').split(' / ')[0].normalize('NFD').replace(/[̀́̄̌]/g, m => TONE_MARK[m]).replace(/[^1-4 ]/g, ''); }
+let SOUND_IDX = null;
+function soundIndex(){
+  if(SOUND_IDX && SOUND_IDX.n === D.length) return SOUND_IDX;
+  const m = new Map(); D.forEach((r, i) => { const k = soundKey(r); if(!k) return; if(!m.has(k)) m.set(k, []); m.get(k).push(i); });
+  return SOUND_IDX = {n:D.length, m};
+}
+// sets of two or more first (a–z by sound, inside by tones), then all other cards by pinyin
+function soundOrder(idx, zh){
+  const {m} = soundIndex(), key = D.map(soundKey), tk = D.map(soundToneKey), size = i => (m.get(key[i]) || []).length;
+  const cmp = (x, y) => x < y ? -1 : x > y ? 1 : 0;
+  return idx.sort((a, b) => (size(b) > 1) - (size(a) > 1) || cmp(key[a], key[b]) || cmp(tk[a], tk[b]) || zh.compare(D[a][0], D[b][0]) || a - b);
+}
 function sortedOrder(by){
   const idx = D.map((_,i)=>i);
   if(by === 'group') return idx;
   const zh = new Intl.Collator('zh-Hant-TW');
   if(by === 'hanzi') return idx.sort((a, b) => zh.compare(D[a][0], D[b][0]) || a - b);
+  if(by === 'sound') return soundOrder(idx, zh);
   const keys = D.map(r => {
     const nfd = String(pyOf(r) || '').toLowerCase().normalize('NFD');   // the pinyin as shown
     return [nfd.replace(/[\u0300\u0301\u0304\u030C]/g, '').replace(/u\u0308/g, 'v').replace(/[^a-z]/g, ''),   // letters only, ü after u
@@ -4619,7 +4640,7 @@ function sortedOrder(by){
 }
 document.getElementById('sortBtn').addEventListener('click', ()=>{
   // looks like the quiz settings: pick one, then Sort (Cancel changes nothing); opens on the last choice you sorted by
-  const opts = [['group', 'Group'], ['pinyin', 'Pinyin'], ['hanzi', 'Hanzi']];
+  const opts = [['group', 'Group'], ['pinyin', 'Pinyin'], ['hanzi', 'Hanzi'], ['sound', 'Similar sound']];
   let by = sortPref();
   openForm(`
     <div class="fm-title">${tx('Order')}</div>
@@ -8150,6 +8171,39 @@ document.addEventListener('keydown', e => {
     if(typeof azTokens === 'function' && typeof showPeek === 'function' && find('我')) return post({ready:1});
     setTimeout(ready, 150);
   })();
+})();
+</script>
+
+<style>
+#peekBox .pk-sim{ margin:14px 0 2px; padding-top:12px; border-top:1px solid var(--border); text-align:left; }
+#peekBox .pk-sim-h{ font-size:.72rem; color:var(--sub); text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+#peekBox .pk-sim-h b{ text-transform:none; letter-spacing:0; color:var(--accent); font-size:.8rem; }
+#peekBox .pk-sim-l{ display:flex; flex-wrap:wrap; gap:6px; }
+#peekBox .pk-sim-l button{ display:inline-flex; flex-direction:column; align-items:center; min-width:52px; padding:5px 9px 4px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer; font:inherit; line-height:1.2; }
+#peekBox .pk-sim-l button .h{ font-size:1.15rem; }
+#peekBox .pk-sim-l button .p{ font-size:.72rem; font-weight:700; margin-top:1px; }
+#peekBox .pk-sim-l button .m{ font-size:.66rem; color:var(--sub); max-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+#peekBox .pk-sim-l button.same{ border-color:var(--accent); }
+</style>
+<script>
+(function(){
+  const box = document.getElementById('peekBox'); if(!box) return;
+  const MAX = 24;
+  function add(){
+    if(typeof peekR === 'undefined' || !peekR || box.querySelector('.pk-sim')) return;
+    const at = box.querySelector('.pk-actions'); if(!at) return;
+    const k = soundKey(peekR), list = (soundIndex().m.get(k) || []).map(i => D[i]).filter(r => r !== peekR && r[0] !== peekR[0]);
+    if(!list.length) return;
+    const tk = soundToneKey(peekR);
+    const el = document.createElement('div'); el.className = 'pk-sim';
+    el.innerHTML = `<div class="pk-sim-h">${tx('Sounds similar')} <b>${esc(k)}</b></div><div class="pk-sim-l">${list.slice(0, MAX).map((r, i) => {
+      const py = pyOf(r).split(' / ')[0];
+      return `<button type="button" data-i="${i}" class="${soundToneKey(r) === tk ? 'same' : ''}" title="${soundToneKey(r) === tk ? tx('same tones') : ''}"><span class="h" lang="zh-TW">${colorHanzi(r[0], py)}</span><span class="p">${colorPinyin(py)}</span><span class="m">${esc(shortMeaning(r))}</span></button>`; }).join('')}${list.length > MAX ? `<span style="align-self:center;color:var(--sub);font-size:.75rem">+${list.length - MAX}</span>` : ''}</div>`;
+    const ex = box.querySelector('.pk-examples');
+    if(ex) ex.before(el); else at.after(el);
+    el.querySelectorAll('button').forEach(b => b.onclick = e => { e.stopPropagation(); showPeek(list[+b.dataset.i]); peekHeld = false; peekEl.classList.add('stay'); });
+  }
+  new MutationObserver(add).observe(box, {childList:true, subtree:true});
 })();
 </script>
 </body>
