@@ -2,7 +2,7 @@
 <html lang="id"><head>
 <script>
 (function(){
-  var CID = '';
+  var CID = '913211495263-0tf3qdm3pj9nfjq038kpft6dfnmvs22q.apps.googleusercontent.com';
   var P = 'tocfl-', EXCL = /^tocfl-(gsync-|voice-v1$|fullscreen-v1$|swipe-hint-v1$|reopen-set$|gemini-key-v1$)/;
   var META = 'tocfl-gsync-meta', TOK = 'tocfl-gsync-token', ST = 'tocfl-gsync-state', FILE = 'tocfl-progress.json';
   var LS; try{ LS = window.localStorage; }catch(e){ return; }
@@ -370,7 +370,7 @@ const GLOGO = '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.
     btn.classList.toggle('warn', !!(t && (!valid || G.err)));
     if(!G.CID){ box.innerHTML = `<div class="st" style="margin:0">Belum diatur: Client ID Google belum diisi.</div>`; return; }
     if(!t){
-      box.innerHTML = `<div class="st">Simpan progres (jawaban, tanda, kartu, rapor, pengaturan) di Google Drive-mu sendiri, lalu pakai di HP dan laptop yang lain.</div>
+      box.innerHTML = `<div class="st">Simpan progres (jawaban, tanda, kartu, rapor, pengaturan) di Google Drive-mu sendiri, lalu pakai di HP dan laptop yang lain. <a href="privacy.html" style="color:inherit">Kebijakan privasi</a></div>
         <div class="bt"><button class="pri" id="gIn">${GLOGO}Masuk dengan Google</button></div>`;
     } else {
       const s = G.busy ? 'Menyinkronkan…' : G.err === 'auth' || !valid ? 'Sambungan ke Google berakhir. Ketuk "Sambungkan lagi".' :

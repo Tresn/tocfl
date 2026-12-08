@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id"><head>
+<script>
+(function(){
+  var CID = '913211495263-0tf3qdm3pj9nfjq038kpft6dfnmvs22q.apps.googleusercontent.com';
+  var P = 'tocfl-', EXCL = /^tocfl-(gsync-|voice-v1$|fullscreen-v1$|swipe-hint-v1$|reopen-set$|gemini-key-v1$)/;
+  var META = 'tocfl-gsync-meta', TOK = 'tocfl-gsync-token', ST = 'tocfl-gsync-state', FILE = 'tocfl-progress.json';
+  var LS; try{ LS = window.localStorage; }catch(e){ return; }
+  var SP = Storage.prototype, oSet = SP.setItem, oRem = SP.removeItem, oGet = SP.getItem;
+  var syncable = function(k){ return typeof k === 'string' && k.indexOf(P) === 0 && !EXCL.test(k); };
+  var J = function(k, d){ try{ var v = oGet.call(LS, k); return v ? JSON.parse(v) : d; }catch(e){ return d; } };
+  var W = function(k, v){ try{ oSet.call(LS, k, JSON.stringify(v)); }catch(e){} };
+  function stamp(k){ var m = J(META, {}); m[k] = Date.now(); W(META, m); schedule(); }
+  // record every change of a progress key (value really changed)
+  SP.setItem = function(k, v){
+    if(this === LS && syncable(k)){ var old = oGet.call(LS, k); var r = oSet.call(LS, k, v); if(old !== String(v)) stamp(k); return r; }
+    return oSet.call(this, k, v);
+  };
+  SP.removeItem = function(k){
+    if(this === LS && syncable(k)){ var had = oGet.call(LS, k) !== null; var r = oRem.call(LS, k); if(had) stamp(k); return r; }
+    return oRem.call(this, k);
+  };
+  var G = window.TOCFL_SYNC = { CID: CID, listeners: [], busy: false, err: '' };
+  G.token = function(){ var t = J(TOK, null); return t && t.at ? t : null; };
+  G.valid = function(){ var t = G.token(); return !!(t && t.exp > Date.now() + 60000); };
+  G.state = function(){ return J(ST, {}); };
+  G.setState = function(p){ var s = G.state(); for(var k in p) s[k] = p[k]; W(ST, s); G.emit(); };
+  G.emit = function(){ G.listeners.forEach(function(f){ try{ f(); }catch(e){} }); };
+  function api(url, opt){
+    opt = opt || {}; opt.headers = opt.headers || {}; opt.headers.Authorization = 'Bearer ' + G.token().at;
+    return fetch(url, opt).then(function(r){
+      if(r.status === 401){ var t = G.token(); if(t){ t.exp = 0; W(TOK, t); } throw new Error('auth'); }
+      if(!r.ok) throw new Error('http ' + r.status);
+      return r;
+    });
+  }
+  G.findFile = function(){
+    return api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,modifiedTime)&q=' + encodeURIComponent("name='" + FILE + "'"))
+      .then(function(r){ return r.json(); }).then(function(j){ return j.files && j.files[0] ? j.files[0].id : null; });
+  };
+  G.download = function(id){ return api('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media').then(function(r){ return r.json(); }); };
+  G.upload = function(id, data){
+    var body = JSON.stringify(data);
+    if(id) return api('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:body}).then(function(){ return id; });
+    var b = 'tocflsync' + Date.now();
+    var multi = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({name:FILE, parents:['appDataFolder']}) +
+      '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + body + '\r\n--' + b + '--';
+    return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {method:'POST', headers:{'Content-Type':'multipart/related; boundary=' + b}, body:multi})
+      .then(function(r){ return r.json(); }).then(function(j){ return j.id; });
+  };
+  // this device's progress keys with the time each last changed (0 = before sync existed)
+  G.local = function(){
+    var m = J(META, {}), out = {}, i, k;
+    for(i = 0; i < LS.length; i++){ k = LS.key(i); if(syncable(k)) out[k] = {v: oGet.call(LS, k), t: m[k] || 0}; }
+    for(k in m) if(syncable(k) && !(k in out)) out[k] = {v: null, t: m[k]};   // removed here
+    return out;
+  };
+  // newest wins, key by key; on a tie the copy in Drive wins
+  G.merge = function(remote, local){
+    var keys = {}, k, out = {}, applied = 0, push = false, m = J(META, {});
+    for(k in remote) keys[k] = 1; for(k in local) keys[k] = 1;
+    for(k in keys){
+      var r = remote[k], l = local[k];
+      if(r && (!l || r.t >= l.t)){
+        out[k] = r;
+        if(!l || l.v !== r.v){
+          if(r.v === null) oRem.call(LS, k); else oSet.call(LS, k, r.v);
+          m[k] = r.t; applied++;
+        }
+      } else { out[k] = l; push = true; }
+    }
+    W(META, m);
+    return {data: out, applied: applied, push: push};
+  };
+  G.run = function(opts){
+    opts = opts || {};
+    if(!G.valid() || G.busy) return Promise.resolve(null);
+    G.busy = true; G.err = ''; G.emit();
+    var st = G.state(), id = st.fileId;
+    return (id ? Promise.resolve(id) : G.findFile()).then(function(fid){
+      id = fid;
+      return id ? G.download(id).catch(function(e){ if(String(e.message).indexOf('404') >= 0){ id = null; return null; } throw e; }) : null;
+    }).then(function(remote){
+      var rk = remote && remote.keys || {};
+      if(opts.prefer === 'drive'){ W(META, {}); }
+      if(opts.prefer === 'device'){ var mm = J(META, {}), now = Date.now(); for(var i = 0; i < LS.length; i++){ var k = LS.key(i); if(syncable(k)) mm[k] = now; } W(META, mm); }
+      var res = G.merge(rk, G.local());
+      var need = res.push || !id;
+      return (need ? G.upload(id, {v:1, saved:new Date().toISOString(), keys:res.data}) : Promise.resolve(id)).then(function(nid){
+        G.setState({fileId:nid, last:Date.now()});
+        return res;
+      });
+    }).catch(function(e){ G.err = String(e && e.message || e); return null; })
+      .then(function(res){ G.busy = false; G.emit(); return res; });
+  };
+  var tmr = 0;
+  function schedule(){ if(!G.valid()) return; clearTimeout(tmr); tmr = setTimeout(function(){ G.run(); }, 3000); }
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden' && tmr){ clearTimeout(tmr); tmr = 0; G.run(); } });
+  // on open: take what other devices saved; when something changed, load the page again once so it shows it
+  if(CID && G.valid() && G.state().fileId !== undefined){
+    G.run().then(function(res){
+      if(res && res.applied){
+        var f = 'tocfl-gsync-reloaded';
+        try{ if(!sessionStorage.getItem(f)){ sessionStorage.setItem(f, '1'); location.reload(); return; } }catch(e){}
+      }
+      try{ sessionStorage.removeItem('tocfl-gsync-reloaded'); }catch(e){}
+    });
+  }
+})();
+</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kebijakan Privasi · Latihan TOCFL</title>
+<style>body{font-family:"HanKai",system-ui,-apple-system,"Segoe UI",sans-serif;max-width:720px;margin:0 auto;padding:28px 20px 60px;line-height:1.65;color:#222;background:#fff}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:28px}a{color:#c46f12}hr{border:0;border-top:1px solid #ddd;margin:36px 0}</style><script>(function(){try{if(localStorage.getItem("tocfl-hanzi-font-v1")==="std")return;}catch(e){}var l=document.createElement("link");l.rel="stylesheet";l.id="kaiCss";l.href="fonts/kai/kai.css";document.head.appendChild(l);})();</script>
+</head>
+<body>
+<h1>Kebijakan Privasi — Latihan TOCFL</h1>
+<p>Latihan TOCFL (https://tresn.github.io/tocfl/) adalah situs latihan TOCFL yang berjalan sepenuhnya di browser. Situs ini tidak punya server atau database sendiri.</p>
+<h2>Data yang disimpan</h2>
+<p>Progres belajar (jawaban latihan, soal yang ditandai, kartu, bookmark, rapor kuis) dan pengaturan (bahasa, tema, huruf) disimpan di penyimpanan browser perangkat Anda.</p>
+<h2>Sinkron Google Drive (opsional)</h2>
+<p>Jika Anda memilih "Masuk dengan Google", situs meminta izin <b>drive.appdata</b> dan alamat email Anda. Izin ini hanya memberi akses ke satu folder aplikasi tersembunyi di Google Drive Anda sendiri, tempat situs menyimpan satu file progres (<code>tocfl-progress.json</code>). Situs tidak bisa melihat file lain di Drive Anda. Email hanya ditampilkan di Pengaturan sebagai akun yang sedang tersambung.</p>
+<p>Data dikirim langsung dari browser Anda ke Google Drive Anda. Pemilik situs tidak menerima, menyimpan, atau membagikan data Anda kepada siapa pun. Data tidak dipakai untuk iklan atau tujuan lain.</p>
+<h2>Menghapus data</h2>
+<p>Ketuk "Keluar" di Pengaturan untuk memutus sambungan. Untuk menghapus file progres dari Drive: Google Drive → Setelan → Kelola aplikasi → Latihan TOCFL → Hapus data aplikasi tersembunyi. Akses juga bisa dicabut di https://myaccount.google.com/permissions.</p>
+<p>Penggunaan informasi yang diterima dari Google API mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, termasuk persyaratan Limited Use.</p>
+<h2>Kontak</h2>
+<p>Instagram: <a href="https://www.instagram.com/pnde_tresna/">pnde_tresna</a> · <a href="https://www.instagram.com/aldin_tk/">aldin_tk</a></p>
+<hr>
+<h1>Privacy Policy — Latihan TOCFL</h1>
+<p>Latihan TOCFL runs entirely in your browser and has no server or database of its own. Progress and settings are stored in your browser. If you choose "Sign in with Google", the site requests the <b>drive.appdata</b> scope and your email address: it can only access a hidden app folder in your own Google Drive, where it keeps one progress file; it cannot see your other files. Your email is only shown in Settings. Data goes directly from your browser to your Google Drive; the site owner never receives, stores or shares it, and it is not used for ads or any other purpose. Sign out in Settings, delete the hidden app data in Google Drive (Settings → Manage apps), or revoke access at https://myaccount.google.com/permissions. Use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+</body></html>
