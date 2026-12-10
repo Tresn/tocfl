@@ -31,7 +31,13 @@
     opt = opt || {}; opt.headers = opt.headers || {}; opt.headers.Authorization = 'Bearer ' + G.token().at;
     return fetch(url, opt).then(function(r){
       if(r.status === 401){ var t = G.token(); if(t){ t.exp = 0; W(TOK, t); } throw new Error('auth'); }
-      if(!r.ok) throw new Error('http ' + r.status);
+      if(!r.ok) return r.text().then(function(tx){
+        var why = '';
+        try{ var e = JSON.parse(tx).error || {}; why = ((e.errors && e.errors[0] && e.errors[0].reason) || e.status || '') + (e.message ? ': ' + e.message : ''); }catch(_){}
+        if(r.status === 403 && /accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(why)) throw new Error('api-off');
+        if(r.status === 403 && /insufficient|PERMISSION_DENIED|scope/i.test(why)) throw new Error('scope');
+        throw new Error('http ' + r.status + (why ? ' (' + why.slice(0, 160) + ')' : ''));
+      });
       return r;
     });
   }
@@ -1220,11 +1226,13 @@ function lvBadge(lv, full){
   if(!lv) return full ? `<span class="lvb x">Di luar daftar TOCFL</span>` : '';
   return `<span class="lvb ${lv[0]}" title="TOCFL ${lv} · ${LVNAME[lv]}">${lv}</span>`;
 }
+// search ignores tone marks: zhuozi / zhuō zi / zhuōzi all find 桌子
+function vNorm(s){ return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/·/g, ''); }
 function showVocab(q){
   const qv = LVOCAB.Q[band] && LVOCAB.Q[band][q.n-1]; if(!qv) return toast('Kosakata belum tersedia');
   const EN = window.TOCFL_LANG === 'en';
   const box = $('#formBox'); box.classList.add('wide');
-  const row = i => { const v = LVOCAB.V[i], m = EN && v[3] ? v[3] : v[2], lv = (LVOCAB.L || [])[i] || ''; return `<div class="vrow" data-s="${esc((v[0] + ' ' + v[1] + ' ' + m + ' ' + lv).toLowerCase())}"><span class="hz">${esc(v[0])}</span><span class="py">${esc(v[1])}${lvBadge(lv)}</span><span class="id">${esc(m)}</span><button class="vsay" aria-label="Dengarkan" title="Dengarkan">${IC_SAY}</button></div>`; };
+  const row = i => { const v = LVOCAB.V[i], m = EN && v[3] ? v[3] : v[2], lv = (LVOCAB.L || [])[i] || ''; return `<div class="vrow" data-s="${esc((v[0] + ' ' + v[1] + ' ' + vNorm(v[1]) + ' ' + vNorm(v[1]).replace(/\s+/g, '') + ' ' + m + ' ' + lv).toLowerCase())}"><span class="hz">${esc(v[0])}</span><span class="py">${esc(v[1])}${lvBadge(lv)}</span><span class="id">${esc(m)}</span><button class="vsay" aria-label="Dengarkan" title="Dengarkan">${IC_SAY}</button></div>`; };
   const sec = (title, ids) => ids.length ? `<div class="vsec"><div class="vh">${title} · ${ids.length} kata</div><div class="vlist">${ids.map(row).join('')}</div></div>` : '';
   box.innerHTML = `<div class="x-close"><button class="x-btn" id="fx">✕</button></div>
     <div class="cf-title">Kosakata · Soal ${q.n}</div>
@@ -1236,7 +1244,7 @@ function showVocab(q){
   $('#fx').onclick = close;
   box.querySelectorAll('.vrow').forEach(r => { const hz = r.querySelector('.hz').textContent; r.querySelector('.hz').onclick = () => sayZh(hz, r); const b = r.querySelector('.vsay'); if(b) b.onclick = () => sayZh(hz, r); });
   $('#formOverlay').onclick = e => { if(e.target.id === 'formOverlay') close(); };
-  $('#vS').oninput = e => { const s = e.target.value.trim().toLowerCase(); box.querySelectorAll('.vrow').forEach(r => r.style.display = !s || r.dataset.s.includes(s) ? '' : 'none');
+  $('#vS').oninput = e => { const s = vNorm(e.target.value.trim()), s2 = s.replace(/\s+/g, ''); box.querySelectorAll('.vrow').forEach(r => r.style.display = !s || r.dataset.s.includes(s) || r.dataset.s.includes(s2) ? '' : 'none');
     box.querySelectorAll('.vsec').forEach(x => x.style.display = [...x.querySelectorAll('.vrow')].some(r => r.style.display !== 'none') ? '' : 'none');
     $('#vNone').style.display = [...box.querySelectorAll('.vrow')].some(r => r.style.display !== 'none') ? 'none' : ''; };
   openOverlay('#formOverlay'); box.scrollTop = 0;

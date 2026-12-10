@@ -862,6 +862,8 @@ function lvBadge(lv, full){
   if(!lv) return full ? `<span class="lvb x">Di luar daftar TOCFL</span>` : '';
   return `<span class="lvb ${lv[0]}" title="TOCFL ${lv} · ${LVNAME[lv]}">${lv}</span>`;
 }
+// search ignores tone marks: zhuozi / zhuō zi / zhuōzi all find 桌子
+function vNorm(s){ return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/·/g, ''); }
 
 /* select (drag / long-press) Chinese text -> meanings of the words in it. Works next to tap-a-word. */
 (function(){
@@ -1119,7 +1121,7 @@ function showVocab(){
   if(exam) return toast('Kosakata tidak tersedia saat ujian');
   const qv = VOCAB.Q[key] && VOCAB.Q[key][cur-1]; if(!qv) return toast('Kosakata belum tersedia');
   const box = $('#formBox'); box.classList.add('wide');
-  const row = i => { const v = VOCAB.V[i], lv = (VOCAB.L || [])[i] || ''; return `<div class="vrow" data-s="${esc((v[0] + ' ' + v[1] + ' ' + v[2] + ' ' + lv).toLowerCase())}"><span class="hz">${esc(v[0])}</span><span class="py">${esc(v[1])}${lvBadge(lv)}</span><span class="id">${esc(v[2])}</span><span class="vbtns">${CH_HAN.test(v[0]) ? `<button class="vinfo" aria-label="Info tiap hanzi" title="Info tiap hanzi">${CH_INFO_IC}</button>` : ''}<button class="vsay" aria-label="Dengarkan" title="Dengarkan">${IC_SAY}</button></span></div>`; };
+  const row = i => { const v = VOCAB.V[i], lv = (VOCAB.L || [])[i] || ''; return `<div class="vrow" data-s="${esc((v[0] + ' ' + v[1] + ' ' + vNorm(v[1]) + ' ' + vNorm(v[1]).replace(/\s+/g, '') + ' ' + v[2] + ' ' + lv).toLowerCase())}"><span class="hz">${esc(v[0])}</span><span class="py">${esc(v[1])}${lvBadge(lv)}</span><span class="id">${esc(v[2])}</span><span class="vbtns">${CH_HAN.test(v[0]) ? `<button class="vinfo" aria-label="Info tiap hanzi" title="Info tiap hanzi">${CH_INFO_IC}</button>` : ''}<button class="vsay" aria-label="Dengarkan" title="Dengarkan">${IC_SAY}</button></span></div>`; };
   const sec = (title, ids) => ids.length ? `<div class="vsec"><div class="vh">${title} · ${ids.length} kata</div><div class="vlist">${ids.map(row).join('')}</div></div>` : '';
   box.innerHTML = `<div class="x-close"><button class="x-btn" id="fx">✕</button></div>
     <div class="cf-title">Kosakata · Soal ${cur}</div>
@@ -1131,7 +1133,7 @@ function showVocab(){
   $('#fx').onclick = close;
   box.querySelectorAll('.vrow').forEach(r => { const hz = r.querySelector('.hz').textContent; r.querySelector('.hz').onclick = () => sayZh(hz, r); const b = r.querySelector('.vsay'); if(b) b.onclick = () => sayZh(hz, r);
     const ib = r.querySelector('.vinfo'); if(ib) ib.onclick = e => { e.stopPropagation(); window.CH_M = VOCAB.CM || {}; openChInfo(hz, r.querySelector('.py').firstChild.textContent); }; });
-  $('#vS').oninput = e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.vrow').forEach(r => r.style.display = !q || r.dataset.s.includes(q) ? '' : 'none'); box.querySelectorAll('.vsec').forEach(s => s.style.display = [...s.querySelectorAll('.vrow')].some(r => r.style.display !== 'none') ? '' : 'none'); $('#vNone').style.display = [...box.querySelectorAll('.vsec')].some(s => s.style.display !== 'none') ? 'none' : ''; };
+  $('#vS').oninput = e => { const q = vNorm(e.target.value.trim()), q2 = q.replace(/\s+/g, ''); box.querySelectorAll('.vrow').forEach(r => r.style.display = !q || r.dataset.s.includes(q) || r.dataset.s.includes(q2) ? '' : 'none'); box.querySelectorAll('.vsec').forEach(s => s.style.display = [...s.querySelectorAll('.vrow')].some(r => r.style.display !== 'none') ? '' : 'none'); $('#vNone').style.display = [...box.querySelectorAll('.vsec')].some(s => s.style.display !== 'none') ? 'none' : ''; };
   openOv('#formOverlay'); box.scrollTop = 0;
 }
 
